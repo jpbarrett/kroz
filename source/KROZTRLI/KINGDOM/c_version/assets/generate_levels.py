@@ -116,32 +116,49 @@ def extract_level_fp(path):
 # ─── Parse KINGDOM1.INC — extract LevelFlags and DF strings ──────────────────
 # The DF strings are pure ASCII, defined in Define_Levels procedure.
 def extract_df_strings(path):
-    """Returns dict: level_num → string (up to 222 chars)."""
+    """Returns dict: level_num → string (up to 222 chars).
+    Handles multi-line Pascal string concatenation:
+        DF[3]:=
+        '...' +
+        '...' +
+        '...';
+    """
     with open(path, 'rb') as f:
         data = f.read()
     lines = data.replace(b'\r\n', b'\n').split(b'\n')
 
     dfs = {}
     in_define = False
+    current_idx = None
+    current_buf = b''
+
     for line in lines:
         if b'procedure Define_Levels' in line:
             in_define = True
             continue
-        if in_define:
-            if b'end;' in line and b'{ Define_Levels }' in line:
-                break
-            # Match: DF[n]:= '...' possibly concatenated with '...'
-            m = re.match(rb"\s*DF\[(\d+)\]:=", line)
-            if m:
-                idx = int(m.group(1))
-                # Extract all quoted strings on this and continuation lines
-                full = b''
-                # The DF string can span multiple continuation lines joined by +
-                # For simplicity, grab first 222 chars from all content on this line
-                all_quoted = re.findall(rb"'([^']*)'", line)
-                for q in all_quoted:
-                    full += q
-                dfs[idx] = full[:222].decode('latin-1')
+        if not in_define:
+            continue
+        if b'end;' in line and b'{ Define_Levels }' in line:
+            break
+
+        # Start of a new DF assignment
+        m = re.match(rb"\s*DF\[(\d+)\]:=", line)
+        if m:
+            current_idx = int(m.group(1))
+            current_buf = b''
+            # Fall through to collect quoted strings on this same line
+
+        if current_idx is not None:
+            # Collect all quoted substrings on this line
+            for q in re.findall(rb"'([^']*)'", line):
+                current_buf += q
+            # Check if this line terminates the assignment (ends with ';)
+            stripped = line.rstrip()
+            if stripped.endswith(b"';") or stripped.endswith(b"' ;"):
+                dfs[current_idx] = current_buf[:222].decode('latin-1')
+                current_idx = None
+                current_buf = b''
+
     return dfs
 
 # ─── Per-level special flags (hand-coded from KINGDOM2.INC procedure bodies) ──

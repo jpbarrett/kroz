@@ -102,10 +102,12 @@ void move_slow() {
                 sound(20); nosound();
 
             } else if (is_blocker_tile(tile)) {
-                // Hit a blocker — creature dies, player scores
-                PF[SX[loop]][SY[loop]] = TILE_NULL;
+                // Hit a blocker — creature dies, block erased, player scores.
+                // Save position BEFORE zeroing SX so the draw goes to the right cell.
+                int bx = SX[loop], by = SY[loop];
+                PF[bx][by] = TILE_NULL;
                 SX[loop] = 0;
-                draw_cell(SX[loop] + XDir, SY[loop] + YDir, ' ', 0, 0);  // erase at blocker pos
+                draw_cell(bx, by, ' ', 0, 0);
                 Score++;
                 sound(800); delay_ms(18); sound(400); delay_ms(20); nosound();
 
@@ -185,8 +187,10 @@ void move_medium() {
                 sound(20); nosound();
 
             } else if (is_blocker_tile(tile)) {
-                PF[MX[loop]][MY[loop]] = TILE_NULL;
+                int bx = MX[loop], by = MY[loop];
+                PF[bx][by] = TILE_NULL;
                 MX[loop] = 0;
+                draw_cell(bx, by, ' ', 0, 0);
                 Score += 2;
                 sound(800); delay_ms(18); sound(400); delay_ms(20); nosound();
 
@@ -254,8 +258,10 @@ void move_fast() {
                 sound(20); nosound();
 
             } else if (is_blocker_tile(tile)) {
-                PF[FX[loop]][FY[loop]] = TILE_NULL;
+                int bx = FX[loop], by = FY[loop];
+                PF[bx][by] = TILE_NULL;
                 FX[loop] = 0;
+                draw_cell(bx, by, ' ', 0, 0);
                 Score += 3;
                 sound(800); delay_ms(18); sound(400); delay_ms(20); nosound();
 
