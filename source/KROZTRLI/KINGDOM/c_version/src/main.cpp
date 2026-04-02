@@ -6,6 +6,8 @@
 #include <cstring>
 #include "renderer.hpp"
 #include "types.hpp"
+#include "audio.hpp"
+#include "input.hpp"
 
 // Tile showcase entry
 struct TileDemo { uint8_t ch; uint8_t fg; const char* name; };
@@ -126,28 +128,54 @@ int main(int /*argc*/, char* /*argv*/[]) {
         return 1;
     }
 
+    audio_init(); // failure is non-fatal; game runs silently
+
     render_test_screen();
+
+    // ── Status line showing last key received ────────────────────────────────
+    auto show_key_status = [&](uint8_t k) {
+        draw_fill_rect(1, 23, COLS, 23, 0);
+        char buf[64];
+        snprintf(buf, sizeof(buf), " Last key: %d  (ESC/Q=quit)", (int)k);
+        draw_string(1, 23, buf, 11, 0);
+        renderer_present();
+    };
+    show_key_status(0);
 
     bool running = true;
     while (running) {
-        SDL_Event ev;
-        while (SDL_PollEvent(&ev)) {
-            if (ev.type == SDL_QUIT) {
-                running = false;
-            } else if (ev.type == SDL_KEYDOWN) {
-                if (ev.key.keysym.sym == SDLK_ESCAPE)
-                    running = false;
-                else
-                    render_test_screen(); // re-render on any key
-            } else if (ev.type == SDL_WINDOWEVENT &&
-                       ev.window.event == SDL_WINDOWEVENT_EXPOSED) {
-                render_test_screen();
+        uint8_t k = get_key(); // pumps SDL events internally
+        if (k == KEY_QUIT) {
+            running = false;
+        } else if (k != KEY_NONE) {
+            show_key_status(k);
+            // Play a tone matching the keycode so audio is audible
+            sound(200 + k * 8);
+            delay_ms(80);
+            nosound();
+            render_test_screen();
+            show_key_status(k);
+        }
+
+        // Redraw on window expose (handled via input_pump above, but
+        // we also need to handle the SDL_WINDOWEVENT here)
+        {
+            // drain any remaining non-key events the input pump left
+            SDL_Event ev;
+            while (SDL_PollEvent(&ev)) {
+                if (ev.type == SDL_QUIT) running = false;
+                if (ev.type == SDL_WINDOWEVENT &&
+                    ev.window.event == SDL_WINDOWEVENT_EXPOSED) {
+                    render_test_screen();
+                    show_key_status(k);
+                }
             }
         }
         SDL_Delay(16);
     }
 
     renderer_shutdown();
+    audio_shutdown();
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
     SDL_Quit();

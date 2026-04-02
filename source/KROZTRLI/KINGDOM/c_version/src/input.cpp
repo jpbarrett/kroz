@@ -1,0 +1,120 @@
+// input.cpp — keyboard input (port of KINGDOM4.INC GetKey)
+#include "input.hpp"
+#include "globals.hpp"
+#include "audio.hpp"
+#include <queue>
+#include <cstdio>
+
+// ─── Internal key queue ──────────────────────────────────────────────────────
+static std::queue<uint8_t> s_key_queue;
+
+// ─── Bad key sound (inner procedure from Pascal GetKey) ──────────────────────
+static void bad_key_sound() {
+    sound(540); delay_ms(40);
+    for (int i = 0; i < 4; i++) {
+        sound(100); delay_ms(15);
+        nosound();  delay_ms(15);
+    }
+    nosound();
+}
+
+// ─── Translate a single SDL keydown event to a Pascal keycode ─────────────────
+// Returns KEY_NONE if the key should be ignored (bad key sound is played here).
+static uint8_t translate_key(const SDL_KeyboardEvent& ev) {
+    // Modifier-agnostic: ignore Caps Lock / Num Lock state where possible.
+    SDL_Keycode sym = ev.keysym.sym;
+
+    switch (sym) {
+        // ── 8-directional movement ──
+        // Arrow keys
+        case SDLK_UP:       return KEY_N;
+        case SDLK_DOWN:     return KEY_S;
+        case SDLK_RIGHT:    return KEY_E;
+        case SDLK_LEFT:     return KEY_W;
+        // Home/End/PgUp/PgDn
+        case SDLK_HOME:     return KEY_NW;
+        case SDLK_END:      return KEY_SW;
+        case SDLK_PAGEUP:   return KEY_NE;
+        case SDLK_PAGEDOWN: return KEY_SE;
+        // Numpad (with numlock on SDL reports KP_1 etc.)
+        case SDLK_KP_8:     return KEY_N;
+        case SDLK_KP_2:     return KEY_S;
+        case SDLK_KP_6:     return KEY_E;
+        case SDLK_KP_4:     return KEY_W;
+        case SDLK_KP_7:     return KEY_NW;
+        case SDLK_KP_1:     return KEY_SW;
+        case SDLK_KP_9:     return KEY_NE;
+        case SDLK_KP_3:     return KEY_SE;
+        // Also handle numpad with numlock off (SDL reports these as Home etc.
+        // via scancode; SDLK_KP_1 handles numlock-on; already covered above)
+
+        // ── Letter-key movement (UIOJKN M, keys — same as original) ──
+        case SDLK_u: return KEY_NW;
+        case SDLK_i: return KEY_N;
+        case SDLK_o: return KEY_NE;
+        case SDLK_j: return KEY_W;
+        case SDLK_k: return KEY_E;
+        case SDLK_n: return KEY_SW;
+        case SDLK_m: return KEY_S;
+        case SDLK_COMMA: return KEY_SE;
+
+        // ── Commands ──
+        case SDLK_w: return KEY_WHIP;
+        case SDLK_t: return KEY_TELEPORT;
+        case SDLK_p: return KEY_PAUSE;
+        case SDLK_q: // fall through
+        case SDLK_ESCAPE: return KEY_QUIT;
+        case SDLK_s: return KEY_SAVE;
+        case SDLK_r: return KEY_RESTORE;
+
+        // ── FoundSet toggles — side effects handled below ──
+        case SDLK_PLUS:
+        case SDLK_KP_PLUS:
+        case SDLK_EQUALS:   return KEY_SHOW_FOUND;
+        case SDLK_MINUS:
+        case SDLK_KP_MINUS: return KEY_HIDE_FOUND;
+
+        // ── Cheat codes (Difficulty == 9 only; game logic checks) ──
+        case SDLK_LEFTPAREN:  return KEY_CHEAT_STAIRS;
+        case SDLK_RIGHTPAREN: return KEY_CHEAT_MAX;
+
+        default:
+            bad_key_sound();
+            return KEY_NONE;
+    }
+}
+
+// ─── Public API ──────────────────────────────────────────────────────────────
+void input_pump() {
+    SDL_Event ev;
+    while (SDL_PollEvent(&ev)) {
+        if (ev.type == SDL_QUIT) {
+            // Treat window-close as Quit key
+            s_key_queue.push(KEY_QUIT);
+        } else if (ev.type == SDL_KEYDOWN) {
+            uint8_t k = translate_key(ev.key);
+            if (k != KEY_NONE)
+                s_key_queue.push(k);
+        }
+        // Ignore all other event types (mouse, window, etc.)
+    }
+}
+
+bool keypressed() {
+    // Pump before checking so callers don't need a separate pump call.
+    input_pump();
+    return !s_key_queue.empty();
+}
+
+uint8_t get_key() {
+    input_pump();
+    if (s_key_queue.empty()) return KEY_NONE;
+    uint8_t k = s_key_queue.front();
+    s_key_queue.pop();
+    return k;
+}
+
+void clear_keys() {
+    input_pump();
+    while (!s_key_queue.empty()) s_key_queue.pop();
+}

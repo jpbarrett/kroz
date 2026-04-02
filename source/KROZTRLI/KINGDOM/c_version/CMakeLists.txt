@@ -28,6 +28,8 @@ set(SOURCES
     src/main.cpp
     src/globals.cpp
     src/renderer.cpp
+    src/audio.cpp
+    src/input.cpp
 )
 
 add_executable(kroz ${SOURCES})
