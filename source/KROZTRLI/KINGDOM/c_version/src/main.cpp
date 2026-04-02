@@ -30,10 +30,12 @@ int main(int /*argc*/, char* /*argv*/[]) {
     }
 
     SDL_Renderer* renderer = SDL_CreateRenderer(window, -1,
-        SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
+        SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC |
+        SDL_RENDERER_TARGETTEXTURE);
     if (!renderer) {
-        // Fallback to software renderer
-        renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_SOFTWARE);
+        // Fallback to software renderer (also requests target texture support)
+        renderer = SDL_CreateRenderer(window, -1,
+            SDL_RENDERER_SOFTWARE | SDL_RENDERER_TARGETTEXTURE);
     }
     if (!renderer) {
         fprintf(stderr, "SDL_CreateRenderer: %s\n", SDL_GetError());

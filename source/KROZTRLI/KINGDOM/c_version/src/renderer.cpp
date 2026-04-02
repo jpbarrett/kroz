@@ -25,8 +25,9 @@ const SDL_Color CGA_PALETTE[16] = {
 };
 
 // ─── Module state ─────────────────────────────────────────────────────────────
-static SDL_Renderer* s_renderer = nullptr;
-static SDL_Texture*  s_font_tex = nullptr;
+static SDL_Renderer* s_renderer  = nullptr;
+static SDL_Texture*  s_font_tex  = nullptr;
+static SDL_Texture*  s_screen_tex = nullptr;  // persistent off-screen framebuffer
 
 uint8_t g_fg = 7;  // default: light gray
 uint8_t g_bg = 0;  // default: black
@@ -80,11 +81,30 @@ static SDL_Texture* create_font_texture(SDL_Renderer* rend) {
 bool renderer_init(SDL_Window* /*window*/, SDL_Renderer* renderer) {
     s_renderer = renderer;
     s_font_tex = create_font_texture(renderer);
-    return s_font_tex != nullptr;
+    if (!s_font_tex) return false;
+
+    // Create a persistent off-screen framebuffer.  All draw calls target this
+    // texture so the image survives the SDL_RenderPresent buffer swap.
+    s_screen_tex = SDL_CreateTexture(renderer,
+                                     SDL_PIXELFORMAT_RGBA8888,
+                                     SDL_TEXTUREACCESS_TARGET,
+                                     WIN_W, WIN_H);
+    if (!s_screen_tex) {
+        fprintf(stderr, "SDL_CreateTexture (screen): %s\n", SDL_GetError());
+        return false;
+    }
+
+    // Make the off-screen texture the active render target and clear it.
+    SDL_SetRenderTarget(s_renderer, s_screen_tex);
+    SDL_SetRenderDrawColor(s_renderer, 0, 0, 0, 255);
+    SDL_RenderClear(s_renderer);
+    return true;
 }
 
 void renderer_shutdown() {
-    if (s_font_tex) { SDL_DestroyTexture(s_font_tex); s_font_tex = nullptr; }
+    SDL_SetRenderTarget(s_renderer, nullptr);
+    if (s_screen_tex) { SDL_DestroyTexture(s_screen_tex); s_screen_tex = nullptr; }
+    if (s_font_tex)   { SDL_DestroyTexture(s_font_tex);   s_font_tex   = nullptr; }
     s_renderer = nullptr;
 }
 
@@ -130,7 +150,13 @@ void draw_string(int x, int y, const char* s, uint8_t fg, uint8_t bg) {
 }
 
 void renderer_present() {
+    // Blit the persistent off-screen framebuffer to the actual screen,
+    // then swap.  After the swap, set the render target back to the
+    // off-screen texture so all subsequent draw_cell calls keep working.
+    SDL_SetRenderTarget(s_renderer, nullptr);
+    SDL_RenderCopy(s_renderer, s_screen_tex, nullptr, nullptr);
     SDL_RenderPresent(s_renderer);
+    SDL_SetRenderTarget(s_renderer, s_screen_tex);
 }
 
 void renderer_clear() {
