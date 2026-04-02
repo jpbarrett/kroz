@@ -1,0 +1,226 @@
+Kingdom of Kroz II — SDL2 Port Progress Summary
+================================================
+Working directory: c_version/
+Build system: CMake 3.16+, C++17, SDL2
+
+════════════════════════════════════════════════════════════════
+PHASE 1 — Foundation (COMPLETE, verified working)
+════════════════════════════════════════════════════════════════
+
+Goal: SDL2 window + CP437 font rendering.
+
+Files created:
+  CMakeLists.txt
+    - Links SDL2, SDL2_image
+    - Custom target: generate_font runs assets/generate_font.py at
+      configure time to produce src/font_data.hpp
+    - Sources: main.cpp, globals.cpp, renderer.cpp, audio.cpp, input.cpp
+
+  assets/generate_font.py
+    - Reads FullGreek-VGA16.psf.gz + Vietnamese-Terminus16.psf.gz +
+      Lat15-Fixed16.psf.gz (PSF1 bitmap fonts from /usr/share/consolefonts/)
+    - Builds a 256-glyph atlas in CP437 byte order using the PSF Unicode tables
+    - For missing glyphs (☺ ☻ ♥ ♣ ♠ ○ ♀ ► ◄ etc.) uses hand-crafted 8x16 bitmaps
+    - Outputs src/font_data.hpp: static const uint8_t FONT_8X16[256][16]
+    - Coverage: 255/256 CP437 glyphs (only U+00FF ÿ missing — not used by game)
+
+  src/font_data.hpp  (generated)
+    - Embedded 8×16 CP437 bitmap font as a C++ array
+
+  src/types.hpp
+    - All tile display character constants (CH_PLAYER, CH_GEM, CH_WALL, etc.)
+      as constexpr uint8_t, mirroring Pascal const section of KINGDOM1.INC
+    - All tile type ID constants (TILE_SLOW, TILE_GEM, etc.) as constexpr int
+    - Playfield dimension constants: X_BOT=2, X_TOP=65, Y_BOT=2, Y_TOP=24,
+      X_SIZE=64, Y_SIZE=23, T_MAX=9, TOT_OBJECTS=83, BOTTOM=75
+    - SaveType struct (packed, binary-compatible with Pascal record)
+    - HSType struct (high score record)
+    - FoundSet = std::bitset<88> with helpers:
+      found_has(), found_add(), found_remove(), found_to_bytes(), found_from_bytes()
+
+  src/globals.hpp / globals.cpp
+    - All global variables from KINGDOM1.INC declared extern in .hpp,
+      defined in .cpp with initial values
+    - PF[67][26], SX/SY/MX/MY/FX/FY[1001], BX/BY[1301], T[T_MAX+1]
+      all 1-indexed to match Pascal exactly (arrays declared size+1)
+    - DF[76][223], FP[24][65] for level data
+    - All game state: Score, Gems, Whips, Teleports, Keys, PX, PY, Level,
+      Difficulty, WhipPower, LavaFlow, GravOn, Sideways, etc.
+
+  src/renderer.hpp / renderer.cpp
+    - Window: 1280×800 (80×25 cells at 8×16px each, scaled 2×)
+    - SDL_RenderSetLogicalSize keeps layout correct on window resize
+    - CGA 16-color palette: static const SDL_Color CGA_PALETTE[16]
+    - Font texture: 128×256 RGBA, white-on-transparent glyphs;
+      SDL_SetTextureColorMod used to tint per draw_cell call
+    - draw_cell(x, y, ch, fg, bg): 1-indexed (x=1..80, y=1..25)
+      fills bg rect then blits glyph in fg color
+    - draw_fill_rect(), draw_string(), renderer_clear(), renderer_present()
+    - g_fg, g_bg: global active color state
+
+  src/main.cpp
+    - SDL_Init(VIDEO|AUDIO), window, accelerated renderer with software fallback
+    - Phase 1 test screen: full CP437 character grid (16 rows × 16 cols),
+      key tile showcase, CGA palette swatches, box-drawing demo
+    - Phase 2 update: get_key() loop, shows keycode on screen, plays tone
+      on each keypress to verify audio+input together
+
+Result: Running binary shows CP437 font test palette. VERIFIED WORKING.
+
+════════════════════════════════════════════════════════════════
+PHASE 2 — Input and Audio (COMPLETE, verified working)
+════════════════════════════════════════════════════════════════
+
+Goal: SDL2 event-based keyboard input + square-wave audio.
+
+Files created:
+  src/audio.hpp / audio.cpp
+    - audio_init() / audio_shutdown()
+    - SDL_OpenAudioDevice, 44100 Hz mono S16, callback-based square wave
+    - sound(freq): sets frequency under SDL_LockAudioDevice
+    - nosound(): silences under lock
+    - delay_ms(ms): SDL_Delay with input_pump() calls every 8ms for window
+      responsiveness during long delays
+    - play(start, stop, speed): exact port of Pascal Play() — frequency sweep
+    - foot_step(): two-part stepping sound (high burst then low rumble)
+    - grab_sound(): ascending random noise burst for item pickups
+    - block_sound(): descending tones 60→30 Hz for wall collision
+    - none_sound(): 400/700 Hz alternating beeps ("you have none")
+    - static_sound(): electric crackling noise (random bursts 3000-7000 Hz)
+    - All busy-loop sounds converted to wall-clock timed loops (SDL_GetTicks)
+
+  src/input.hpp / input.cpp
+    - Internal std::queue<uint8_t> fed by input_pump() (SDL_PollEvent)
+    - get_key(): pumps + dequeues, returns Pascal keycode byte
+    - keypressed(): pumps + checks queue non-empty
+    - clear_keys(): pumps + drains queue
+    - Key mapping mirrors Pascal GetKey exactly:
+        Arrow keys / numpad 1-9 / Home/End/PgUp/PgDn → 171-181 (movement)
+        UIOJKN M,                                     → 171-181 (alt movement)
+        W/T/P/Q/ESC/S/R                               → 87/84/80/81/81/83/82
+        +/- → KEY_SHOW_FOUND / KEY_HIDE_FOUND
+        (/  ) → KEY_CHEAT_STAIRS / KEY_CHEAT_MAX
+    - bad_key_sound() plays on unmapped keys (matching Pascal BadKeySound)
+
+Result: Pressing keys shows keycode and plays a corresponding tone. VERIFIED WORKING.
+
+════════════════════════════════════════════════════════════════
+PHASE 3 — Level Data and Playfield (IN PROGRESS)
+════════════════════════════════════════════════════════════════
+
+Goal: Load a level, populate PF[][], render it on screen.
+
+Files created so far:
+
+  assets/generate_levels.py
+    - Reads KINGDOM2.INC as raw binary (DOS CP437 encoding)
+    - Extracts FP[1..23] string data for all 14 hand-authored levels
+      (1,2,4,6,8,10,12,14,16,18,20,22,24,25) as raw uint8_t byte arrays
+    - Reads KINGDOM1.INC Define_Levels to extract DF[] object-count strings
+    - Outputs src/levels_data.hpp containing:
+        CONVERT_FORMAT_TABLE[256]: cp437_byte → tile_id lookup table
+          (identity for most bytes; explicit entries for special tile chars)
+        LEVEL_FP_DATA[25][23][64]: per-level raw CP437 floor-plan data
+        DF_STRINGS[76][223]: object-count strings for procedural levels
+        LevelFlagsData struct + LEVEL_FLAGS[26]: per-level boolean flags
+          (LavaFlow, GravOn, Sideways, HideGems, etc.)
+
+  src/levels_data.hpp  (generated)
+    - 14 hand-authored levels extracted, 11 DF strings extracted
+
+  src/ui.hpp / ui.cpp
+    - ui_print(x, y, msg, fg, bg): draw text at 1-indexed position
+    - ui_print_num(y, num): right-panel HUD number rendering with
+      Score ×10 suffix and WhipPower +N suffix
+    - flash(x, y, msg): cycles fg colors 13-15 until key pressed
+    - border(): draws 4-sided playfield border in random bright colors,
+      sets BC/BB globals for restore_border
+    - restore_border(): redraws bottom border row
+    - draw_hud_labels(): right panel static labels (Score/Level/Gems/etc.)
+      and OPTIONS menu hints (W/T/P/Q/S/R)
+    - update_info(): refreshes all 6 HUD number fields; low gem count
+      shown in bright red as warning
+    - init_screen(): full game state reset (mirrors KINGDOM4.INC Init_Screen)
+      sets difficulty-based starting resources, resets all timers, draws HUD
+
+  src/playfield.hpp / playfield.cpp
+    - convert_format(): resets PF + creature arrays, applies
+      CONVERT_FORMAT_TABLE to FP[yloop][xloop-1] bytes to populate PF[x][y],
+      also sets PX/PY from player tile and populates SX/SY/MX/MY/FX/FY arrays
+    - parse_field(): parses DF[Level] 3-chars-per-column into Parsed[1..83]
+    - create_playfield(): randomly places Parsed[] object counts onto empty PF cells,
+      populates creature arrays (used for odd/procedural levels 3,5,7,9,...)
+    - display_playfield(): full port of KINGDOM4.INC Display_Playfield —
+      renders each tile type with correct CP437 glyph and CGA colors;
+      handles all 83 tile types including flash effects (random % N == 0),
+      HideXxx flags, floor pattern, and the "letter label" else clause
+
+  src/levels.hpp  (header only, .cpp not yet written)
+    - Declares define_levels(), next_level(), level1()..level25()
+
+════════════════════════════════════════════════════════════════
+STILL TO DO IN PHASE 3
+════════════════════════════════════════════════════════════════
+
+  src/levels.cpp
+    - define_levels(): copy DF_STRINGS into DF[] global
+    - level1()..level25(): copy LEVEL_FP_DATA[n] into FP[] global,
+      call convert_format(), apply LEVEL_FLAGS[n]
+    - next_level(): dispatch switch on Level
+
+  CMakeLists.txt update
+    - Add ui.cpp, playfield.cpp, levels.cpp to SOURCES
+    - Add generate_levels custom target
+
+  main.cpp update
+    - Replace font test screen with a real level render:
+      define_levels() → init_screen() → border() → level1() →
+      display_playfield() → update_info() → present
+
+════════════════════════════════════════════════════════════════
+PHASES STILL TO DO (after Phase 3)
+════════════════════════════════════════════════════════════════
+
+Phase 4 — Core Game Logic
+  src/player.hpp/.cpp    Go(), Move() (1200-line object interaction switch),
+                         MoveRock(), Hit(), Shoot_Left/Right(), Player_Move dispatch
+  src/creatures.hpp/.cpp Move_Slow/Medium/Fast/MBlock()
+  src/effects.hpp/.cpp   Dead(), Tome_Effects(), level transition animation
+  src/game.hpp/.cpp      Main game loop with wall-clock AI tick gating,
+                         random events (lava spread, gravity, tree growth, etc.)
+
+Phase 5 — Menus, Save/Restore, High Score
+  src/save.hpp/.cpp      Binary save files KINGDOMA/B/C.SAV
+  Title screen and difficulty selection
+
+Phase 6 — Polish
+  Timing: all animation loops converted to wall-clock duration
+  Gravity/sideways levels
+  FoundSet discovery messages
+
+════════════════════════════════════════════════════════════════
+KEY DESIGN DECISIONS
+════════════════════════════════════════════════════════════════
+
+  1. 1-based array indexing preserved throughout (PF[67][26], SX[1001], etc.)
+     to avoid off-by-one errors when porting the 1300+ array accesses.
+
+  2. FastPC flag removed — all timing is wall-clock based (SDL_GetTicks).
+     The AI tick fires at most once per ~16ms real time.
+
+  3. CP437 font embedded as a C++ header (font_data.hpp) — no runtime asset
+     loading required. Font generated from system PSF files at build time.
+
+  4. Level FP data extracted as raw CP437 bytes by generate_levels.py.
+     The convert_format lookup table maps byte → tile_id, preserving the
+     Pascal else-clause behavior (identity mapping for unknown bytes).
+
+  5. Color mode only — monochrome branch dropped everywhere.
+
+  6. Pascal col(N1,N2)/bak(N1,N2) calls always use N1 (color mode only).
+
+  7. Audio: SDL2 callback-based square wave; all busy-loop sound effects
+     converted to wall-clock timed loops with SDL_GetTicks.
+
+  8. Input: SDL events queued internally; keypressed()/get_key()/clear_keys()
+     match the Pascal API so game logic ports without structural changes.
