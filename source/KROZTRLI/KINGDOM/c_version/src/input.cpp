@@ -74,6 +74,9 @@ static uint8_t translate_key(const SDL_KeyboardEvent& ev) {
         case SDLK_MINUS:
         case SDLK_KP_MINUS: return KEY_HIDE_FOUND;
 
+        // ── Confirmation input (raw ASCII, used by quit Y/N prompt) ──
+        case SDLK_y: return 'y';  // 121 — note: 'y' not used for movement
+
         // ── Cheat codes (Difficulty == 9 only; game logic checks) ──
         case SDLK_LEFTPAREN:  return KEY_CHEAT_STAIRS;
         case SDLK_RIGHTPAREN: return KEY_CHEAT_MAX;

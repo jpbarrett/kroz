@@ -1283,7 +1283,8 @@ void player_move() {
             flash(15, 25, " Are you sure you want to quit (Y/N)? ");
             {
                 uint8_t ch = get_key();
-                if (ch == 'Y' || ch == 'y') sign_off();
+                // 'y' (121) added to key map; also accept KEY_QUIT (Q again) as yes.
+                if (ch == 'y' || ch == 'Y' || ch == KEY_QUIT) sign_off();
                 else restore_border();
             }
             break;

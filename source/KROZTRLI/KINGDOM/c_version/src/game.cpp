@@ -78,8 +78,8 @@ void run_game() {
                 // Decrement all status timers.
                 for (int i = 1; i <= T_MAX; i++) T[i]--;
 
-                // Creature moves (skip if Freeze active: T[7] < 1 means frozen).
-                if (T[7] >= 1) {
+                // Creature moves (skip while Freeze active: T[7] >= 1 means frozen).
+                if (T[7] < 1) {
                     if (T[1] < 1) move_slow();
                     if (T[2] < 1) move_medium();
                     if (T[3] < 1) move_fast();
