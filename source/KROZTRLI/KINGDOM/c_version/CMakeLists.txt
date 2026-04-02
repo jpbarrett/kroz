@@ -23,6 +23,19 @@ add_custom_command(
 )
 add_custom_target(generate_font DEPENDS "${FONT_HEADER}")
 
+# ─── Level data header generation ────────────────────────────────────────────
+set(LEVELS_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/assets/generate_levels.py")
+set(LEVELS_HEADER "${CMAKE_CURRENT_SOURCE_DIR}/src/levels_data.hpp")
+
+add_custom_command(
+    OUTPUT  "${LEVELS_HEADER}"
+    COMMAND python3 "${LEVELS_SCRIPT}"
+    DEPENDS "${LEVELS_SCRIPT}"
+    COMMENT "Generating level data header (levels_data.hpp)"
+    VERBATIM
+)
+add_custom_target(generate_levels DEPENDS "${LEVELS_HEADER}")
+
 # ─── Source files ────────────────────────────────────────────────────────────
 set(SOURCES
     src/main.cpp
@@ -30,12 +43,15 @@ set(SOURCES
     src/renderer.cpp
     src/audio.cpp
     src/input.cpp
+    src/ui.cpp
+    src/playfield.cpp
+    src/levels.cpp
 )
 
 add_executable(kroz ${SOURCES})
 
-# font_data.hpp must exist before compiling
-add_dependencies(kroz generate_font)
+# font_data.hpp and levels_data.hpp must exist before compiling
+add_dependencies(kroz generate_font generate_levels)
 
 # ─── Include paths ───────────────────────────────────────────────────────────
 target_include_directories(kroz PRIVATE
