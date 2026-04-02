@@ -1,5 +1,6 @@
 // player.hpp — player movement and interaction (ports of KINGDOM1.INC / KINGDOM4.INC / KINGDOM5.INC)
 #pragma once
+#include <cstdint>
 
 // Move player one step (XWay, YWay). human=true for player-initiated move.
 // Port of KINGDOM1.INC Go.

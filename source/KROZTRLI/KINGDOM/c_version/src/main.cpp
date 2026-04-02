@@ -1,5 +1,5 @@
-// main.cpp — Kingdom of Kroz II SDL2 port entry point (Phase 3)
-// Initializes SDL2, creates window/renderer, loads level 1, and renders it.
+// main.cpp — Kingdom of Kroz II SDL2 port entry point (Phase 4)
+// Initializes SDL2 then hands off to run_game() for all gameplay.
 #include <SDL2/SDL.h>
 #include <cstdio>
 #include "renderer.hpp"
@@ -10,6 +10,7 @@
 #include "ui.hpp"
 #include "playfield.hpp"
 #include "levels.hpp"
+#include "game.hpp"
 
 int main(int /*argc*/, char* /*argv*/[]) {
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO) != 0) {
@@ -54,38 +55,11 @@ int main(int /*argc*/, char* /*argv*/[]) {
 
     audio_init(); // failure is non-fatal; game runs silently
 
-    // ── Phase 3: load and render a real level ────────────────────────────────
+    // ── Phase 4: full game loop ───────────────────────────────────────────────
     define_levels();
     Difficulty = 8;
-    Level = 1;
-    init_screen();   // reset state, draw HUD labels
-    border();        // draw playfield border
-    next_level();    // load level 1 → populate PF[][]
-    // Draw player at its starting position
-    draw_cell(PX, PY, CH_PLAYER, 14, 0);
-    display_playfield();
-    update_info();
-    renderer_present();
 
-    bool running = true;
-    while (running) {
-        uint8_t k = get_key();
-        if (k == KEY_QUIT) {
-            running = false;
-        }
-        SDL_Event ev;
-        while (SDL_PollEvent(&ev)) {
-            if (ev.type == SDL_QUIT) running = false;
-            if (ev.type == SDL_WINDOWEVENT &&
-                ev.window.event == SDL_WINDOWEVENT_EXPOSED) {
-                display_playfield();
-                draw_cell(PX, PY, CH_PLAYER, 14, 0);
-                update_info();
-                renderer_present();
-            }
-        }
-        SDL_Delay(16);
-    }
+    run_game();  // returns only when the player quits (Done == true)
 
     renderer_shutdown();
     audio_shutdown();

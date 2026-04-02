@@ -46,6 +46,10 @@ set(SOURCES
     src/ui.cpp
     src/playfield.cpp
     src/levels.cpp
+    src/effects.cpp
+    src/player.cpp
+    src/creatures.cpp
+    src/game.cpp
 )
 
 add_executable(kroz ${SOURCES})
