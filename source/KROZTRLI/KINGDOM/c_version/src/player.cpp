@@ -685,15 +685,15 @@ void game_move(int xway, int yway, bool human) {
                     tries++;
                 }
                 // Try to find empty adjacent cell
-                Done = false;
-                for (int i = 0; i < 100 && !Done; i++) {
+                bool found_exit = false;
+                for (int i = 0; i < 100 && !found_exit; i++) {
                     int a2 = rand() % 3 - 1, b2 = rand() % 3 - 1;
                     int nx = tx + a2, ny = ty + b2;
                     if (nx >= X_BOT && nx <= X_TOP && ny >= Y_BOT && ny <= Y_TOP) {
                         int t2 = PF[nx][ny];
                         if (t2 == 0 || t2 == 32 || t2 == 33 || t2 == 37 || t2 == 39 ||
                             (t2 >= 55 && t2 <= 57) || t2 == 67 || (t2 >= 224 && t2 <= 231)) {
-                            tx = nx; ty = ny; Done = true;
+                            tx = nx; ty = ny; found_exit = true;
                         }
                     }
                 }
