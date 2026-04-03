@@ -71,6 +71,16 @@ target_compile_options(kroz PRIVATE
     -Wall -Wextra -Wshadow -Wno-unused-parameter
 )
 
+# ─── charview — CH_ constant debug viewer ────────────────────────────────────
+add_executable(charview src/charview.cpp src/renderer.cpp)
+add_dependencies(charview generate_font)
+target_include_directories(charview PRIVATE
+    ${SDL2_INCLUDE_DIRS}
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+)
+target_link_libraries(charview PRIVATE ${SDL2_LIBRARIES})
+target_compile_options(charview PRIVATE -Wall -Wextra -Wno-unused-parameter)
+
 # ─── Build type defaults ─────────────────────────────────────────────────────
 if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Debug CACHE STRING "" FORCE)
