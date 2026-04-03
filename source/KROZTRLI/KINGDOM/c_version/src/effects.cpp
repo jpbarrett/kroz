@@ -43,11 +43,11 @@ void add_score(int what) {
 // Port of KINGDOM1.INC Dead.
 void dead(bool dead_dot)
 {
-    if(dead_dot) //invicibility mode!!!!!!!!!!!!!!!!!!!!!!!!!!
-    {
-        Gems = 1000;
-        return;
-    }
+    // if(dead_dot) //invicibility mode!!!!!!!!!!!!!!!!!!!!!!!!!!
+    // {
+    //     Gems = 1000;
+    //     return;
+    // }
 
     if (Gems > 9) {
         ui_print_num(8, Gems);

@@ -155,8 +155,8 @@ void init_screen() {
     Score      = 0;
     Level      = 1;
     Whips      = 0;
-    Teleports  = 1000000;
-    Keys       = 1000000; //INVINCIBLE MODE
+    Teleports  = 0;
+    Keys       = 0;
     WhipPower  = 2;
 
     switch (Difficulty) {
@@ -166,8 +166,6 @@ void init_screen() {
         case 2: Gems=10;  break;
         default: Gems=20; Whips=10; break;
     }
-
-    Whips      = 100000000; //INVINCIBLE MODE!!!
 
     FloorPattern  = false;
     Replacement   = 0;
