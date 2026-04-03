@@ -740,8 +740,8 @@ void game_move(int xway, int yway, bool human) {
                 go(xway, yway, human);
                 delay_ms(400);
                 for (int i = 0; i < 50; i++) {
-                    Done = false;
-                    for (int tries = 0; tries < 200 && !Done; tries++) {
+                    bool placed_rock = false;
+                    for (int tries = 0; tries < 200 && !placed_rock; tries++) {
                         int qx = rand() % X_SIZE + X_BOT;
                         int qy = rand() % Y_SIZE + Y_BOT;
                         int t2 = PF[qx][qy];
@@ -749,7 +749,7 @@ void game_move(int xway, int yway, bool human) {
                             (t2 >= 7 && t2 <= 11) || t2 == 15 || t2 == 16 ||
                             t2 == 26 || t2 == 32 || t2 == 33 || t2 == 37 ||
                             t2 == 39 || t2 == 67 || (t2 >= 224 && t2 <= 231)) {
-                            Done = true;
+                            placed_rock = true;
                             PF[qx][qy] = TILE_ROCK;
                             draw_cell(qx, qy, CH_ROCK, 7, 0);
                         }
@@ -857,12 +857,12 @@ void game_move(int xway, int yway, bool human) {
                     go(xway, yway, human);
                     if (SNum < 945) {
                         for (int i = 0; i < 45; i++) {
-                            Done = false;
-                            for (int tries = 0; tries < 120 && !Done; tries++) {
+                            bool placed_slow = false;
+                            for (int tries = 0; tries < 120 && !placed_slow; tries++) {
                                 int cx = rand() % X_SIZE + X_BOT;
                                 int cy = rand() % Y_SIZE + Y_BOT;
                                 if (PF[cx][cy] == 0 || PF[cx][cy] == 224) {
-                                    Done = true; PF[cx][cy] = TILE_SLOW;
+                                    placed_slow = true; PF[cx][cy] = TILE_SLOW;
                                     draw_cell(cx, cy, (uint8_t)Slow_ch, 12, 0);
                                     SNum++; SX[SNum] = (uint8_t)cx; SY[SNum] = (uint8_t)cy;
                                     delay_ms(5);
@@ -927,12 +927,12 @@ void game_move(int xway, int yway, bool human) {
                 grab_sound();
                 delay_ms(200);
                 for (int i = 0; i < Difficulty*2+5; i++) {
-                    Done = false;
-                    for (int tries = 0; tries < 100 && !Done; tries++) {
+                    bool placed_gem = false;
+                    for (int tries = 0; tries < 100 && !placed_gem; tries++) {
                         int cx = rand() % X_SIZE + X_BOT;
                         int cy = rand() % Y_SIZE + Y_BOT;
                         if (PF[cx][cy] == 0) {
-                            Done = true; PF[cx][cy] = TILE_GEM;
+                            placed_gem = true; PF[cx][cy] = TILE_GEM;
                             draw_cell(cx, cy, CH_GEM, (uint8_t)GemColor, 0);
                             delay_ms(50);
                         }
@@ -1000,12 +1000,12 @@ void game_move(int xway, int yway, bool human) {
             {
                 go(xway, yway, human);
                 for (int i = 0; i < 75; i++) {
-                    Done = false;
-                    for (int tries = 0; tries < 200 && !Done; tries++) {
+                    bool found_wall = false;
+                    for (int tries = 0; tries < 200 && !found_wall; tries++) {
                         int qx = rand() % X_SIZE + X_BOT;
                         int qy = rand() % Y_SIZE + Y_BOT;
                         if (PF[qx][qy] == TILE_BLOCK || PF[qx][qy] == TILE_WALL) {
-                            Done = true;
+                            found_wall = true;
                             draw_cell(qx, qy, ' ', 0, 0);
                             PF[qx][qy] = (PF[qx][qy] == TILE_BLOCK) ? 29 : 30;
                         }
