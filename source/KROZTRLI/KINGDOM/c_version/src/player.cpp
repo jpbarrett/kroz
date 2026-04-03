@@ -102,10 +102,10 @@ static void trigger_trap(bool place, int i, uint8_t ch) {
 void hit(int x, int y, uint8_t ch) {
     int thing = (int)PF[x][y];
 
-    // Flash animation
-    for (int i = 0; i < 20; i++) {
-        draw_cell(x, y, ch, rand() % 16, 0);
-    }
+    // Flash animation: draw at a random color then present once per cell.
+    // (The original Pascal loop was a CPU-speed busy-wait; vsync makes it slow.)
+    draw_cell(x, y, ch, rand() % 16, 0);
+    renderer_present();
 
     switch (thing) {
         case 1: case 2: case 3:

@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 """
 Generate CP437 font atlas as a C++ header (src/font_data.hpp).
-Uses FullGreek-VGA16.psf.gz (8x16 PSF1 bitmap font) as the glyph source.
 Output: 256 glyphs x 16 bytes each = FONT_8X16[256][16]
 Each byte is a row of 8 pixels; bit 7 = leftmost pixel.
+
+Font source priority:
+  1. OTB bitmap font (e.g. VileR's Ultimate Oldschool PC Font Pack) via fonttools
+  2. Raw 4096-byte VGA binary (assets/vga8x16.fnt), CP437-indexed
+  3. PSF1 Linux console fonts (fallback, glyphs may differ from IBM VGA)
 """
 
 import gzip
@@ -195,17 +199,140 @@ def write_header(atlas, out_path):
         f.write("\n".join(lines))
     print(f"Written: {out_path}")
 
+def load_otb_font(path):
+    """Load glyph bitmaps from an OTB (OpenType Bitmap) font using fonttools.
+    Returns a list of 256 bytes(16) in CP437 order, or None on failure."""
+    try:
+        from fontTools.ttLib import TTFont
+    except ImportError:
+        print("fonttools not available (pip install fonttools) — skipping OTB.")
+        return None
+
+    try:
+        font = TTFont(path)
+    except Exception as e:
+        print(f"Could not open OTB font {path}: {e}")
+        return None
+
+    if 'EBDT' not in font or 'EBLC' not in font:
+        print(f"{path}: no EBDT/EBLC tables — not a bitmap font.")
+        return None
+
+    cmap = font.getBestCmap()
+    if not cmap:
+        print(f"{path}: no usable cmap table.")
+        return None
+
+    eblc = font['EBLC']
+    ebdt = font['EBDT']
+
+    # Pick the strike whose ppemY is closest to 16.
+    best_idx = 0
+    best_diff = 9999
+    for i, strike in enumerate(eblc.strikes):
+        diff = abs(strike.bitmapSizeTable.ppemY - 16)
+        if diff < best_diff:
+            best_diff = diff
+            best_idx = i
+
+    strike_data = ebdt.strikeData[best_idx]
+    ppem_y = eblc.strikes[best_idx].bitmapSizeTable.ppemY
+    print(f"OTB: using strike ppemY={ppem_y} (index {best_idx})")
+
+    def extract_rows(bm_obj, target_rows=16):
+        """Pull 'target_rows' bytes (one per pixel row, MSB=left) from an EBDT bitmap.
+
+        Format 5 (shared metrics) has no per-glyph metrics object — imageData is
+        just the raw row bytes.  For an 8-wide glyph that is 1 byte per row.
+        """
+        raw = bm_obj.imageData
+
+        # Try to read per-glyph dimensions (formats 1-4, 6-9).
+        # Format 5 (shared metrics) raises AttributeError — that's fine, we
+        # fall through to treating imageData as one-byte-per-row directly.
+        try:
+            m = bm_obj.metrics
+            height = m.height
+            width  = m.width
+            bytes_per_row = (width + 7) // 8
+            rows = [raw[r * bytes_per_row] if r * bytes_per_row < len(raw) else 0
+                    for r in range(height)]
+        except (AttributeError, Exception):
+            # Format 5 / shared metrics: imageData is already packed rows.
+            rows = list(raw)
+
+        rows = rows[:target_rows]
+        while len(rows) < target_rows:
+            rows.append(0)
+        return bytes(rows)
+
+    blank   = bytes(16)
+    atlas   = []
+    missing = []
+
+    for cp437, uni in enumerate(CP437_TO_UNICODE):
+        glyph_name = cmap.get(uni)
+        if glyph_name is not None:
+            bm = strike_data.get(glyph_name)
+            if bm is not None:
+                atlas.append(extract_rows(bm))
+                continue
+        atlas.append(blank)
+        missing.append((cp437, uni))
+
+    if missing:
+        print(f"OTB: {len(missing)} glyphs missing (blank substituted):")
+        for cp437, uni in missing[:10]:
+            print(f"  CP437 #{cp437} U+{uni:04X}")
+
+    print(f"Loaded OTB font from {os.path.basename(path)}")
+    return atlas
+
+
+def load_raw_vga_font(path):
+    """Load a raw 4096-byte IBM VGA 8x16 font binary (CP437-indexed, no Unicode table).
+    Returns a list of 256 bytes(16) glyphs, or None if the file is missing/wrong size."""
+    try:
+        with open(path, "rb") as f:
+            raw = f.read()
+        if len(raw) != 4096:
+            print(f"Warning: {path} is {len(raw)} bytes, expected 4096 — ignoring.")
+            return None
+        atlas = [raw[i*16:(i+1)*16] for i in range(256)]
+        print(f"Loaded IBM VGA 8x16 font from {os.path.basename(path)}")
+        return atlas
+    except FileNotFoundError:
+        return None
+
+
 if __name__ == "__main__":
     script_dir = os.path.dirname(os.path.abspath(__file__))
     src_dir = os.path.join(script_dir, "..", "src")
     out_path = os.path.join(src_dir, "font_data.hpp")
 
-    font_paths = [
-        "/usr/share/consolefonts/FullGreek-VGA16.psf.gz",
-        "/usr/share/consolefonts/Vietnamese-Terminus16.psf.gz",
-        "/usr/share/consolefonts/Lat15-Fixed16.psf.gz",
-    ]
+    # Priority 1: OTB bitmap font (VileR's pack or similar).
+    # Drop any .otb file from the Ultimate Oldschool PC Font Pack into assets/.
+    atlas = None
+    for fname in os.listdir(script_dir):
+        if fname.lower().endswith('.otb'):
+            atlas = load_otb_font(os.path.join(script_dir, fname))
+            if atlas is not None:
+                break
 
-    atlas = build_cp437_atlas(font_paths)
+    # Priority 2: raw 4096-byte IBM VGA binary, CP437-indexed.
+    if atlas is None:
+        raw_font_path = os.path.join(script_dir, "vga8x16.fnt")
+        atlas = load_raw_vga_font(raw_font_path)
+
+    # Priority 3: PSF Linux console fonts (glyphs may differ from IBM VGA).
+    if atlas is None:
+        print("Falling back to PSF fonts — glyphs may differ from IBM VGA originals.")
+        font_paths = [
+            "/usr/share/consolefonts/FullGreek-VGA16.psf.gz",
+            "/usr/share/consolefonts/Vietnamese-Terminus16.psf.gz",
+            "/usr/share/consolefonts/Lat15-Fixed16.psf.gz",
+        ]
+        atlas = build_cp437_atlas(font_paths)
+
     write_header(atlas, out_path)
     print("Done.")

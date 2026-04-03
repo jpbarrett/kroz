@@ -1,0 +1,13 @@
+Font: "IBM VGA 8x16" from Oldschool PC Fonts (int10h.org)
+Licensed under CC BY-SA 4.0
+
+
+https://int10h.org/oldschool-pc-fonts/download/
+
+grabbed from: 
+
+https://int10h.org/oldschool-pc-fonts/download/oldschool_pc_font_pack_v2.2_linux.zip
+
+
+used the file: 
+./Bm437_IBM_VGA_8x16.otb
