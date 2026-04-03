@@ -214,20 +214,25 @@ void end_routine() {
     draw_string(15, 25, "Your Gems are worth 100 points each...", 15, 0);
     renderer_present();
     for (int i = 1; i <= Gems; i++) {
+        if (keypressed()) { Score += (Gems - i + 1) * 10; update_info(); break; }
         sound(i * 8 + 100); Score += 10; update_info(); delay_ms(20);
     }
     nosound();
-    get_key();
+    clear_keys();
+    while (!keypressed()) delay_ms(10);
+    clear_keys();
 
     restore_border();
-    clear_keys();
     draw_string(15, 25, "Your Whips are worth 100 points each...", 15, 0);
     renderer_present();
     for (int i = 1; i <= Whips; i++) {
+        if (keypressed()) { Score += (Whips - i + 1) * 10; update_info(); break; }
         sound(i * 10 + 200); Score += 10; update_info(); delay_ms(20);
     }
     nosound();
-    get_key();
+    clear_keys();
+    while (!keypressed()) delay_ms(10);
+    clear_keys();
 
     Restart = true;
 }
