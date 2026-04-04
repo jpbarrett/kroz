@@ -72,6 +72,7 @@ void move_slow() {
 
     if (SNum < 1) return;
 
+    bool any_died = false;
     for (int loop = 1; loop <= SNum; loop++) {
         do {  // "do-while-false" used as a structured goto-Continue block
             if (SX[loop] == 0) break;
@@ -99,7 +100,6 @@ void move_slow() {
                 // Land on empty cell / trigger tile
                 PF[SX[loop]][SY[loop]] = TILE_SLOW;
                 draw_cell(SX[loop], SY[loop], (uint8_t)Slow_ch, 12, 0);
-                sound(20); nosound();
 
             } else if (is_blocker_tile(tile)) {
                 // Hit a blocker — creature dies, block erased, player scores.
@@ -109,7 +109,7 @@ void move_slow() {
                 SX[loop] = 0;
                 draw_cell(bx, by, ' ', 0, 0);
                 Score++;
-                sound(800); delay_ms(18); sound(400); delay_ms(20); nosound();
+                any_died = true;
 
             } else if (tile == TILE_PLAYER) {
                 // Creature hit the player — drain 1 gem
@@ -146,6 +146,7 @@ void move_slow() {
         // Pascal CONTINUE: label — always executed each iteration
         if (rand() % 8 == 1) player_move();
     }
+    if (any_died) { sound(800); delay_ms(5); sound(400); delay_ms(5); nosound(); }
 }
 
 // ─── move_medium ─────────────────────────────────────────────────────────────
@@ -160,6 +161,7 @@ void move_medium() {
 
     if (MNum < 1) return;
 
+    bool any_died = false;
     for (int loop = 1; loop <= MNum; loop++) {
         do {
             if (MX[loop] == 0) break;
@@ -184,7 +186,6 @@ void move_medium() {
             if (tile == TILE_NULL || (tile >= 68 && tile <= 74)) {
                 PF[MX[loop]][MY[loop]] = TILE_MEDIUM;
                 draw_cell(MX[loop], MY[loop], (uint8_t)Medium_ch, 10, 0);
-                sound(20); nosound();
 
             } else if (is_blocker_tile(tile)) {
                 int bx = MX[loop], by = MY[loop];
@@ -192,7 +193,7 @@ void move_medium() {
                 MX[loop] = 0;
                 draw_cell(bx, by, ' ', 0, 0);
                 Score += 2;
-                sound(800); delay_ms(18); sound(400); delay_ms(20); nosound();
+                any_died = true;
 
             } else if (tile == TILE_PLAYER) {
                 PF[MX[loop]][MY[loop]] = TILE_NULL;
@@ -217,6 +218,7 @@ void move_medium() {
 
         if (rand() % 7 == 1) player_move();
     }
+    if (any_died) { sound(800); delay_ms(5); sound(400); delay_ms(5); nosound(); }
 }
 
 // ─── move_fast ───────────────────────────────────────────────────────────────
@@ -231,6 +233,7 @@ void move_fast() {
 
     if (FNum < 1) return;
 
+    bool any_died = false;
     for (int loop = 1; loop <= FNum; loop++) {
         do {
             if (FX[loop] == 0) break;
@@ -255,7 +258,6 @@ void move_fast() {
             if (tile == TILE_NULL || (tile >= 68 && tile <= 74)) {
                 PF[FX[loop]][FY[loop]] = TILE_FAST;
                 draw_cell(FX[loop], FY[loop], (uint8_t)Fast_ch, 9, 0);
-                sound(20); nosound();
 
             } else if (is_blocker_tile(tile)) {
                 int bx = FX[loop], by = FY[loop];
@@ -263,7 +265,7 @@ void move_fast() {
                 FX[loop] = 0;
                 draw_cell(bx, by, ' ', 0, 0);
                 Score += 3;
-                sound(800); delay_ms(18); sound(400); delay_ms(20); nosound();
+                any_died = true;
 
             } else if (tile == TILE_PLAYER) {
                 PF[FX[loop]][FY[loop]] = TILE_NULL;
@@ -287,6 +289,7 @@ void move_fast() {
 
         if (rand() % 6 == 1) player_move();
     }
+    if (any_died) { sound(800); delay_ms(5); sound(400); delay_ms(5); nosound(); }
 }
 
 // ─── move_mblock ─────────────────────────────────────────────────────────────
