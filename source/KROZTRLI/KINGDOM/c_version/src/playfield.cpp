@@ -159,7 +159,10 @@ void create_playfield() {
 void display_playfield() {
     for (int x = X_BOT; x <= X_TOP; x++) {
         for (int y = Y_BOT; y <= Y_TOP; y++) {
-            if (PF[x][y] == 0 && !FloorPattern) continue;
+            if (PF[x][y] == 0 && !FloorPattern) {
+                draw_cell(x, y, ' ', 0, 0);
+                continue;
+            }
             if (HideLevel) continue;
 
             uint8_t tile = PF[x][y];
