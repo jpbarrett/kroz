@@ -18,6 +18,11 @@ void restore_border();  // redraws only the bottom line
 void update_info();   // refresh score, level, gems, whips, teleports, keys
 void draw_hud_labels(); // draw the static label text (Score, Level, etc.)
 
+// ─── Title / difficulty-selection screen (port of Title() from KINGDOM3.INC) ──
+// Clears the screen, shows the intro text and difficulty prompt, flashes the
+// title bar until the player presses N/E/A/X/Space/Enter, then sets Difficulty.
+void title_screen();
+
 // ─── Screen initialization (port of Init_Screen from KINGDOM4.INC) ───────────
 // Sets all game state for a new game. Does NOT call Level1() or display playfield.
 void init_screen();

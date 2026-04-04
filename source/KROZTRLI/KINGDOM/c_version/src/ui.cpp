@@ -144,6 +144,91 @@ void update_info() {
     g_fg = 7; g_bg = 0;
 }
 
+// ─── Title / difficulty-selection screen ─────────────────────────────────────
+// Port of KINGDOM3.INC Title() lines 74-125.
+// Draws a blue-background info screen with a flashing title bar.  Waits until
+// the player presses a valid difficulty key, then sets Difficulty and shows the
+// chosen mode name.  Polls SDL events directly (bypassing the game input queue)
+// because N/E/A/X overlap with movement bindings in translate_key().
+void title_screen() {
+    renderer_clear();
+    draw_fill_rect(1, 1, 80, 25, 1);  // blue background
+
+    // Header (Pascal lines 76-84)
+    draw_string(28,  1, "Apogee Software Presents",    14, 1);
+    draw_fill_rect(30, 3, 49, 3, 4);  // red bar
+    draw_string(30,  3, "====================",         4, 4);
+    draw_string(25,  5, "An Apogee Software Production", 15, 1);
+    draw_string(28,  7, "Created by Scott Miller",       15, 1);
+
+    // Story text (Pascal lines 86-91)
+    draw_string(1,  9, "  Kingdom of Kroz is a game of adventure, exploration and survival.   You are", 3, 1);
+    draw_string(1, 10, "  a fearless archaeologist in search of the Magical Amulet,  hidden somewhere", 3, 1);
+    draw_string(1, 11, "  deep in the vast and dangerous underground kingdom.   You enter the kingdom", 3, 1);
+    draw_string(1, 12, "  through a secret tunnel and ignite your brass lantern. Your only protection", 3, 1);
+    draw_string(1, 13, "  is a worn leather whip and your ingenuity.  Sweat beading on your forehead,", 3, 1);
+    draw_string(1, 14, "                you embark on a journey that may be your last...", 3, 1);
+
+    // Movement / hints (Pascal lines 92-98)
+    draw_string(1, 17, "         Use the cursor keys to move yourself through the kingdom.", 10, 1);
+    draw_string(1, 18, "            Use your whip (press W) to destroy all nearby creatures.", 10, 1);
+    draw_string(1, 19, "       You are on your own to discover what other mysteries await--some", 10, 1);
+    draw_string(1, 20, "                           helpful, others deadly...", 10, 1);
+
+    // Difficulty prompt (Pascal lines 100-104)
+    draw_string(13, 22, "Are you a ",          14, 1);
+    draw_cell  (23, 22, 'N',                   15, 1);
+    draw_string(24, 22, "ovice, an ",           14, 1);
+    draw_cell  (34, 22, 'E',                   15, 1);
+    draw_string(35, 22, "xperienced or an ",    14, 1);
+    draw_cell  (52, 22, 'A',                   15, 1);
+    draw_string(53, 22, "dvanced player?",      14, 1);
+
+    // Flash title bar and wait for a valid difficulty key (Pascal lines 108-114).
+    // We poll SDL_PollEvent directly here because N/E/A/X are remapped to
+    // movement codes in the game's translate_key(), so get_key() won't help.
+    char chosen = 0;
+    while (!chosen) {
+        draw_string(30, 2, " KINGDOM OF KROZ II ", (uint8_t)(rand() % 16), 0);
+        renderer_present();
+        SDL_Delay(50);
+
+        SDL_Event ev;
+        while (SDL_PollEvent(&ev)) {
+            if (ev.type == SDL_QUIT) {
+                Done = true;
+                return;
+            }
+            if (ev.type == SDL_KEYDOWN) {
+                switch (ev.key.keysym.sym) {
+                    case SDLK_n:
+                    case SDLK_SPACE:
+                    case SDLK_RETURN:
+                    case SDLK_KP_ENTER: chosen = 'N'; break;
+                    case SDLK_e:        chosen = 'E'; break;
+                    case SDLK_a:        chosen = 'A'; break;
+                    case SDLK_x:        chosen = 'X'; break;
+                    default: break;
+                }
+            }
+        }
+    }
+
+    sound(700); SDL_Delay(100); nosound();
+
+    // Clear the prompt row and display the chosen mode name (Pascal lines 116-124).
+    draw_fill_rect(13, 22, 68, 22, 1);
+    switch (chosen) {
+        case 'E': Difficulty = 5; draw_string(34, 22, "EXPERIENCED", 14, 1); break;
+        case 'A': Difficulty = 2; draw_string(36, 22, "ADVANCED",    14, 1); break;
+        case 'X': Difficulty = 9; draw_string(34, 22, "SECRET MODE", 14, 1); break;
+        default:  Difficulty = 8; draw_string(37, 22, "NOVICE",      14, 1); break;
+    }
+
+    renderer_present();
+    SDL_Delay(800);
+}
+
 // ─── Init_Screen ─────────────────────────────────────────────────────────────
 // Resets all game state and draws the initial HUD.
 // Port of KINGDOM4.INC Init_Screen (lines 88-175), minus the Title() call.

@@ -59,7 +59,7 @@ int main(int /*argc*/, char* /*argv*/[]) {
 
     // ── Phase 4: full game loop ───────────────────────────────────────────────
     define_levels();
-    Difficulty = 8;
+    title_screen();  // sets Difficulty; returns immediately if player quits
 
     run_game();  // returns only when the player quits (Done == true)
 
