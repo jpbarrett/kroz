@@ -10,10 +10,45 @@
 #include <cstring>
 #include <cstdio>
 #include <cstdlib>     // rand()
+#include <thread>
+#include <mutex>
+#include <condition_variable>
+#include <vector>
+#include <queue>
 
 // ─── Module state ─────────────────────────────────────────────────────────────
 static SDL_AudioDeviceID s_dev   = 0;
 static bool              s_ok    = false;
+
+// ─── Async sound thread ───────────────────────────────────────────────────────
+// FIFO queue: every sound_async() call is enqueued and played in order,
+// reproducing the original sequential ding-ding-ding of multiple deaths
+// without blocking the main thread.
+static std::thread                          s_sound_thread;
+static std::mutex                           s_sq_mutex;
+static std::condition_variable              s_sq_cv;
+static std::queue<std::vector<SoundCmd>>    s_sound_queue;
+static bool                                 s_sq_stop = false;
+
+static void sound_thread_func() {
+    while (true) {
+        std::vector<SoundCmd> seq;
+        {
+            std::unique_lock<std::mutex> lk(s_sq_mutex);
+            s_sq_cv.wait(lk, []{ return !s_sound_queue.empty() || s_sq_stop; });
+            if (s_sq_stop) break;
+            seq = std::move(s_sound_queue.front());
+            s_sound_queue.pop();
+        }
+
+        for (const auto& cmd : seq) {
+            sound(cmd.freq);
+            if (cmd.dur_ms > 0) SDL_Delay(cmd.dur_ms);
+        }
+        nosound();
+    }
+    nosound();
+}
 
 static constexpr int SAMPLE_RATE = 44100;
 static constexpr int AMPLITUDE   = 10000; // out of 32767
@@ -63,10 +98,20 @@ bool audio_init() {
 
     SDL_PauseAudioDevice(s_dev, 0); // start playing
     s_ok = true;
+
+    s_sq_stop = false;
+    s_sound_thread = std::thread(sound_thread_func);
     return true;
 }
 
 void audio_shutdown() {
+    {
+        std::lock_guard<std::mutex> lk(s_sq_mutex);
+        s_sq_stop = true;
+    }
+    s_sq_cv.notify_one();
+    if (s_sound_thread.joinable()) s_sound_thread.join();
+
     if (s_dev) {
         SDL_CloseAudioDevice(s_dev);
         s_dev = 0;
@@ -164,6 +209,15 @@ void none_sound() {
 
 // StaticSound — electric crackling noise (KINGDOM1.INC Static)
 // Original flashes the border color and plays random high-freq bursts.
+void sound_async(std::initializer_list<SoundCmd> cmds) {
+    if (!s_ok) return;
+    {
+        std::lock_guard<std::mutex> lk(s_sq_mutex);
+        s_sound_queue.emplace(cmds);
+    }
+    s_sq_cv.notify_one();
+}
+
 void static_sound() {
     for (int i = 0; i < 33; i++) {
         if (rand() % 2 == 0) {

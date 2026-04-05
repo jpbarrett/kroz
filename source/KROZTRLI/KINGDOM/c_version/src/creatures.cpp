@@ -72,7 +72,6 @@ void move_slow() {
 
     if (SNum < 1) return;
 
-    bool any_died = false;
     for (int loop = 1; loop <= SNum; loop++) {
         do {  // "do-while-false" used as a structured goto-Continue block
             if (SX[loop] == 0) break;
@@ -109,7 +108,7 @@ void move_slow() {
                 SX[loop] = 0;
                 draw_cell(bx, by, ' ', 0, 0);
                 Score++;
-                any_died = true;
+                sound_async({{800, 18}, {400, 20}});
 
             } else if (tile == TILE_PLAYER) {
                 // Creature hit the player — drain 1 gem
@@ -146,7 +145,6 @@ void move_slow() {
         // Pascal CONTINUE: label — always executed each iteration
         if (rand() % 8 == 1) player_move();
     }
-    if (any_died) { sound(800); delay_ms(5); sound(400); delay_ms(5); nosound(); }
 }
 
 // ─── move_medium ─────────────────────────────────────────────────────────────
@@ -161,7 +159,6 @@ void move_medium() {
 
     if (MNum < 1) return;
 
-    bool any_died = false;
     for (int loop = 1; loop <= MNum; loop++) {
         do {
             if (MX[loop] == 0) break;
@@ -193,7 +190,7 @@ void move_medium() {
                 MX[loop] = 0;
                 draw_cell(bx, by, ' ', 0, 0);
                 Score += 2;
-                any_died = true;
+                sound_async({{800, 18}, {400, 20}});
 
             } else if (tile == TILE_PLAYER) {
                 PF[MX[loop]][MY[loop]] = TILE_NULL;
@@ -218,7 +215,6 @@ void move_medium() {
 
         if (rand() % 7 == 1) player_move();
     }
-    if (any_died) { sound(800); delay_ms(5); sound(400); delay_ms(5); nosound(); }
 }
 
 // ─── move_fast ───────────────────────────────────────────────────────────────
@@ -233,7 +229,6 @@ void move_fast() {
 
     if (FNum < 1) return;
 
-    bool any_died = false;
     for (int loop = 1; loop <= FNum; loop++) {
         do {
             if (FX[loop] == 0) break;
@@ -265,7 +260,7 @@ void move_fast() {
                 FX[loop] = 0;
                 draw_cell(bx, by, ' ', 0, 0);
                 Score += 3;
-                any_died = true;
+                sound_async({{800, 18}, {400, 20}});
 
             } else if (tile == TILE_PLAYER) {
                 PF[FX[loop]][FY[loop]] = TILE_NULL;
@@ -289,7 +284,6 @@ void move_fast() {
 
         if (rand() % 6 == 1) player_move();
     }
-    if (any_died) { sound(800); delay_ms(5); sound(400); delay_ms(5); nosound(); }
 }
 
 // ─── move_mblock ─────────────────────────────────────────────────────────────

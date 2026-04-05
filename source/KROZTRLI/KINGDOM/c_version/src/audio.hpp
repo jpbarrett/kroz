@@ -3,6 +3,7 @@
 // procedures can be ported with minimal changes.
 #pragma once
 #include <cstdint>
+#include <initializer_list>
 
 // ─── Lifecycle ──────────────────────────────────────────────────────────────
 // Call once after SDL_Init(SDL_INIT_AUDIO). Returns false on failure (audio
@@ -33,3 +34,11 @@ void grab_sound();  // Picking up an item
 void block_sound(); // Hitting a wall
 void none_sound();  // "You have none" (no items)
 void static_sound();// Electric/random noise
+
+// ─── Async sound ─────────────────────────────────────────────────────────────
+// Plays a timed sequence of (freq, dur_ms) steps on a background thread,
+// so the main thread is never blocked.  Each {freq, dur_ms} pair sets the
+// speaker to freq (0 = silent) and holds it for dur_ms milliseconds.
+// A new call preempts any currently-playing async sequence.
+struct SoundCmd { int freq; int dur_ms; };
+void sound_async(std::initializer_list<SoundCmd> cmds);
