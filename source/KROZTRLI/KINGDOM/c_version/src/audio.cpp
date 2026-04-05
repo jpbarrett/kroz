@@ -168,16 +168,15 @@ void play(int start, int stop, int speed) {
 // The "feel" (pitch contour and duration) matches the original.
 
 // FootStep — two-part stepping sound (KINGDOM1.INC FootStep)
-// Original: random high tones then random low tones, ~120ms gap between.
+// Original (FastPC): 50 rapid sound() calls at 350-899Hz, nosound, delay(120),
+// then 60 rapid sound() calls at 150-199Hz, nosound.
+// The loops are sub-millisecond on DOS — just brief clicks/pops.
+// The 120ms silence between them defines the footstep rhythm.
 void foot_step() {
-    // High-freq burst (~30ms)
-    Uint32 t = SDL_GetTicks() + 30;
-    while (SDL_GetTicks() < t) { sound(rand() % 550 + 350); }
+    sound(200); SDL_Delay(15);   // must exceed one audio buffer (~11.6ms)
     nosound();
-    delay_ms(8);
-    // Low-freq rumble (~20ms)
-    t = SDL_GetTicks() + 20;
-    while (SDL_GetTicks() < t) { sound(rand() % 50 + 150); }
+    delay_ms(70);
+    sound(150); SDL_Delay(15);
     nosound();
 }
 
