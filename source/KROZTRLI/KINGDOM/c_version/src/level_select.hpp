@@ -45,3 +45,6 @@ void cycle_level_set();
 
 // True if the active set is the given game key.
 bool level_set_is(const char* key);
+
+// True for the Super Kroz trilogy (Return, Temple, Final Crusade).
+bool level_set_is_super_kroz();

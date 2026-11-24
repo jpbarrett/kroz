@@ -973,10 +973,19 @@ void game_move(int xway, int yway, bool human) {
             case 42: // Tablet
                 go(xway, yway, human);
                 grab_sound();
-                Score += Level + 250; update_info();
-                if (!found_has(g_FoundSet, 42)) {
-                    found_add(g_FoundSet, 42);
-                    flash(7, 25, "You found an Ancient Tablet of Wisdom...2,500 points!");
+                if (level_set_is_super_kroz()) {
+                    // RETURN.PAS / TEMPLE.PAS / CRUSADE.PAS: smaller bonus, other text
+                    Score += Level + 100; update_info();
+                    if (!found_has(g_FoundSet, 42)) {
+                        found_add(g_FoundSet, 42);
+                        flash(4, 25, "You found an ancient Tablet with writing on it...huge points!");
+                    }
+                } else {
+                    Score += Level + 250; update_info();
+                    if (!found_has(g_FoundSet, 42)) {
+                        found_add(g_FoundSet, 42);
+                        flash(7, 25, "You found an Ancient Tablet of Wisdom...2,500 points!");
+                    }
                 }
                 clear_keys();
                 tablet_message(Level);

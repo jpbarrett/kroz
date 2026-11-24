@@ -77,3 +77,7 @@ void cycle_level_set() {
 bool level_set_is(const char* key) {
     return strcmp(g_level_set->key, key) == 0;
 }
+
+bool level_set_is_super_kroz() {
+    return level_set_is("return") || level_set_is("temple") || level_set_is("crusade");
+}

@@ -284,14 +284,76 @@ static void lost_tablet_message(int level) {
     }
 }
 
+// ─── Super Kroz tablets ──────────────────────────────────────────────────────
+// Message-only. Return and Temple inline these in Move's Tablet case
+// (RETURN.PAS, TEMPLE.PAS); Final Crusade has a Tablet_Message (CRUSADE.PAS).
+static void return_tablet_message(int level) {
+    switch (level) {
+        case 1:  flash(6, 25, "Remember to experiment with every new object on a level."); break;
+        case 3:  flash(5, 25, "Only use your valuable Teleports for last chance escapes!"); break;
+        case 5:  flash(6, 25, "You're right in the middle of a Lava Flow!  Run for it!"); break;
+        case 7:  flash(10, 25, "You'll need the two keys from the previous level!"); break;
+        case 9:  flash(5, 25, "The two chests can be yours if you find the hidden spell!"); break;
+        case 11: flash(17, 25, "You learn from successful failures."); break;
+        case 13: flash(4, 25, "A Creature Generator exists within this chamber--destroy it!"); break;
+        case 15: flash(9, 25, "By throwing dirt at someone you only lose ground."); break;
+        case 17: flash(6, 25, "The Bubble Creatures knock off three Gems when touched!"); break;
+        case 19: flash(3, 25, "Be vigilant Adventurer, the Crown is near, but well protected."); break;
+        case 20: flash(8, 25, "You've survived so far, Adventurer.  Can you succeed?"); break;
+        default: break;
+    }
+}
+
+static void temple_tablet_message(int level) {
+    switch (level) {
+        case 1:  flash(10, 25, "Creatures will die if they touch Crumbled Walls!"); break;
+        case 2:  flash(3, 25, "Raid this level for a many supplies as possible, get the Ring."); break;
+        case 3:  flash(5, 25, "Many creatures only attack after triggered in some way."); break;
+        case 5:  flash(8, 25, "Do you dare go below the Chest, pitiful Adventurer?"); break;
+        case 7:  flash(8, 25, "You'll need these precious Keys deeper in the Temple."); break;
+        case 9:  flash(6, 25, "Move quick, there's a Creature Generator on this level!"); break;
+        case 11: flash(12, 25, "Adventurer, I hope you got this object last."); break;
+        case 13: flash(4, 25, "You'll need the 5 keys from a previous level to go further."); break;
+        case 15: flash(4, 25, "You should whip the Speed Time spell in front of the stairs."); break;
+        case 17: flash(4, 25, "Step diagonally through the doors to get the \"KROZ\" letters."); break;
+        case 19: flash(3, 25, "Adventurer, your teleport spells won't take you to the south."); break;
+        case 20: flash(3, 25, "You must cross the lava, Adventurer, to obtain the Holy Grail!"); break;
+        default: break;
+    }
+}
+
+static void crusade_tablet_message(int level) {
+    switch (level) {
+        case 1:  flash(12, 25, "Search carefully the room below, Adventurer!"); break;
+        case 3:  flash(7, 25, "Use the \"Boulder\", Luke!  (Creatures don't like them!)"); break;
+        case 5:  flash(7, 25, "Be wary, Adventurer, for not all creatures can be seen!"); break;
+        case 7:  flash(10, 25, "Adventurer, sometimes Gems can be crystal clear!"); break;
+        case 9:  flash(9, 25, "Ah ha, Adventurer, you fell for the obvious trap!"); break;
+        case 11: flash(7, 25, "You've done well..so far.  But you shall not succeed!"); break;
+        case 13: flash(8, 25, "Invisible creatures patrol this area...stay guarded!"); break;
+        case 15: flash(9, 25, "Cross the lava if you dare:  you'll lose 20 Gems!"); break;
+        case 17: flash(7, 25, "Things are never as they appear--look for the hidden."); break;
+        case 19: flash(7, 25, "Stay on the trail, Adventurer, if you wish to succeed!"); break;
+        case 20: flash(9, 25, "You've finally discovered \"The Fountain of Youth!\""); break;
+        case 21: flash(7, 25, "Follow the secret passage, Adventurer--or die trying!"); break;
+        case 22: flash(7, 25, "Are you sure you kwow where you're going, Adventurer?"); break;
+        case 24: flash(11, 25, "Act quickly, or be forever trapped in Lava!!!"); break;
+        case 25: flash(6, 25, "So close, Adventurer.  (The top, left corner might help.)"); break;
+        default: break;
+    }
+}
+
 // ─── tablet_message ──────────────────────────────────────────────────────────
 // Dispatches to the active game's Tablet_Message.  Caverns and Dungeons have an
-// empty Tablet_Message; the Super Kroz games' tablets aren't ported yet.
+// empty Tablet_Message (their maps have no tablets).
 static void kingdom_tablet_message(int level);
 
 void tablet_message(int level) {
     if (level_set_is("lost") || level_set_is("lost_demo")) lost_tablet_message(level);
     else if (level_set_is("kingdom"))                       kingdom_tablet_message(level);
+    else if (level_set_is("return"))                        return_tablet_message(level);
+    else if (level_set_is("temple"))                        temple_tablet_message(level);
+    else if (level_set_is("crusade"))                       crusade_tablet_message(level);
 }
 
 // Port of KINGDOM5.INC Tablet_Message.
