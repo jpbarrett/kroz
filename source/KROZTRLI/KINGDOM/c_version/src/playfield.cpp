@@ -31,7 +31,7 @@
 #include "globals.hpp"
 #include "renderer.hpp"
 #include "types.hpp"
-#include "levels_data.hpp"
+#include "level_select.hpp"
 #include "audio.hpp"
 #include <cstring>
 #include <cstdlib>  // rand()
@@ -39,7 +39,7 @@
 
 // ─── convert_format ──────────────────────────────────────────────────────────
 // Resets PF and all creature arrays, then parses FP[1..23][0..63] into PF[][].
-// Uses the generated lookup table from levels_data.hpp.
+// Uses the active game's Convert_Format lookup table (level_select.hpp).
 // Port of KINGDOM1.INC Convert_Format.
 void convert_format() {
     SNum = 0; MNum = 0; FNum = 0; BNum = 0;
@@ -70,7 +70,7 @@ void convert_format() {
     for (int yloop = 1; yloop <= Y_SIZE; yloop++) {
         for (int xloop = 1; xloop <= X_SIZE; xloop++) {
             uint8_t ch = (uint8_t)FP[yloop][xloop - 1];  // FP is 0-indexed in C++
-            uint8_t tile = CONVERT_FORMAT_TABLE[ch];
+            uint8_t tile = g_level_set->convert_table[ch];
 
             PF[xloop + 1][yloop + 1] = tile;
 
@@ -109,12 +109,21 @@ void convert_format() {
 // Port of KINGDOM4.INC Parse_Field.
 void parse_field() {
     const char* df = DF[Level];
+    // DF entries hold at most 222 chars (74 fields) but TOT_OBJECTS is 83.
+    // Pascal's copy() past the end of the string returns '' (val -> 0), so
+    // never read beyond the string; doing so would pick up the next level's
+    // DF row and could overfill the playfield (infinite placement loop).
+    const int len = (int)strnlen(df, sizeof DF[0] - 1);
     int slot    = 0;   // index into df (0-based, Pascal was 1-based with Slot+=3)
     int counter = 1;
 
     while (counter <= TOT_OBJECTS) {
         // Each field is 3 chars; leading spaces are stripped
-        char fetch[4] = {df[slot], df[slot+1], df[slot+2], '\0'};
+        char fetch[4] = {
+            slot     < len ? df[slot]     : '\0',
+            slot + 1 < len ? df[slot + 1] : '\0',
+            slot + 2 < len ? df[slot + 2] : '\0',
+            '\0'};
         slot += 3;
 
         // Strip leading spaces (Pascal: if Fetch[1]=' ' then Fetch:=Fetch[2]+Fetch[3])
@@ -351,7 +360,9 @@ void display_playfield() {
                     // tile values 85-255 are displayed as uppercase letters/punct
                     // with brown background (col(15,0) bak(6,7) in Pascal)
                     uint8_t ch;
-                    if (tile >= 32 && tile < 127)
+                    if (tile == 222)       // Caverns/Dungeons "!" punctuation tile
+                        ch = '!';
+                    else if (tile >= 32 && tile < 127)
                         ch = (uint8_t)toupper((char)tile);
                     else
                         ch = tile;  // high-byte chars shown as-is

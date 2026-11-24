@@ -37,6 +37,7 @@
 #include "input.hpp"
 #include "playfield.hpp"
 #include "levels.hpp"
+#include "level_select.hpp"
 #include <cstdlib>
 #include <cctype>
 #include <SDL2/SDL.h>
@@ -393,9 +394,9 @@ void game_move(int xway, int yway, bool human) {
                 go(xway, yway, human);
                 clear_keys();
 
-                if (Level == 25) { end_routine(); return; }
+                if (Level == g_level_set->num_levels) { end_routine(); return; }
 
-                if (MixUp) Level = rand() % 73 + 2;
+                if (MixUp) Level = rand() % g_level_set->mixup_range + 2;
                 else Level++;
                 add_score(6);
                 if (!found_has(g_FoundSet, 6)) {
@@ -416,11 +417,9 @@ void game_move(int xway, int yway, bool human) {
                 GravOn = false; GravRate = 0; GravCounter = 0;
                 Bonus = 0; Sideways = false; Replacement = 0;
 
+                // Loads the level; next_level() also applies the game's
+                // post-load special conditions (e.g. Kingdom L9 trees, L15 lava).
                 level_transition();
-
-                // Special post-load conditions
-                if (Level == 9)  TreeRate = 40;
-                if (Level == 15) { LavaFlow = true; LavaRate = 40; }
 
                 // Save checkpoint
                 I_Score = Score; I_Gems = Gems; I_Whips = Whips;

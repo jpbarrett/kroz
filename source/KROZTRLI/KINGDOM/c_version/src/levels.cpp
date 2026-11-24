@@ -26,27 +26,31 @@
 
 
 
-// levels.cpp — level data setup and dispatch
-// Ports of KINGDOM2.INC (LevelN functions) and KINGDOM4.INC (Define_Levels / Next_Level)
+// levels.cpp — level data setup and dispatch for the selected game.
+// Ports of each game's Define_Levels / Next_Level / LevelN procedures, driven
+// by the active LevelSet (see level_select.hpp).
 #include "levels.hpp"
-#include "levels_data.hpp"
+#include "level_select.hpp"
 #include "globals.hpp"
 #include "playfield.hpp"
 #include "types.hpp"
 #include <cstring>
 
 // ─── define_levels ────────────────────────────────────────────────────────────
-// Copy pre-extracted DF object-count strings into the DF[] global.
-// Port of KINGDOM4.INC Define_Levels.
+// Copy the active game's DF object-count strings into the DF[] global.
+// Levels beyond the game's last level (reachable via MixUp) get empty strings,
+// as the uninitialised Pascal DF[] entries were.
 void define_levels() {
-    for (int i = 1; i <= 75; i++)
-        memcpy(DF[i], DF_STRINGS[i], 223);
+    const LevelSet& s = *g_level_set;
+    for (int i = 1; i <= 75; i++) {
+        if (i <= s.num_levels) memcpy(DF[i], s.df[i], LS_DF_LEN + 1);
+        else { memset(DF[i], ' ', LS_DF_LEN); DF[i][LS_DF_LEN] = '\0'; }
+    }
 }
 
 // ─── apply_level_flags ───────────────────────────────────────────────────────
-// Apply LevelFlagsData[n] to the corresponding globals.
-static void apply_level_flags(int n) {
-    const LevelFlagsData& f = LEVEL_FLAGS[n];
+// Hand-authored levels: apply every setting from the LevelN procedure.
+static void apply_all_flags(const VariantLevelFlags& f) {
     LavaFlow     = f.LavaFlow;
     GravOn       = f.GravOn;
     Sideways     = f.Sideways;
@@ -57,126 +61,76 @@ static void apply_level_flags(int n) {
     HideRock     = f.HideRock;
     HideMBlock   = f.HideMBlock;
     MagicEWalls  = f.MagicEWalls;
+    HideTrap     = f.HideTrap;
+    HideLevel    = f.HideLevel;
     LavaRate     = f.LavaRate;
     GravRate     = f.GravRate;
     TreeRate     = f.TreeRate;
 }
 
-// ─── load_level_fp ────────────────────────────────────────────────────────────
-// Copy LEVEL_FP_DATA[n-1] into the FP[] global (1-indexed rows, 0-indexed cols).
-static void load_level_fp(int n) {
-    for (int row = 1; row <= Y_SIZE; row++)
-        memcpy(FP[row], LEVEL_FP_DATA[n - 1][row - 1], X_SIZE);
+// Procedural levels: apply only what the game's special conditions set.
+static void apply_special_flags(const VariantLevelFlags& f) {
+    if (f.LavaFlow)     LavaFlow     = true;
+    if (f.GravOn)       GravOn       = true;
+    if (f.Sideways)     Sideways     = true;
+    if (f.HideGems)     HideGems     = true;
+    if (f.HideStairs)   HideStairs   = true;
+    if (f.HideOpenWall) HideOpenWall = true;
+    if (f.HideCreate)   HideCreate   = true;
+    if (f.HideRock)     HideRock     = true;
+    if (f.HideMBlock)   HideMBlock   = true;
+    if (f.MagicEWalls)  MagicEWalls  = true;
+    if (f.HideTrap)     HideTrap     = true;
+    if (f.HideLevel)    HideLevel    = true;
+    if (f.LavaRate != 0)   LavaRate = f.LavaRate;
+    if (f.GravRate != 20)  GravRate = f.GravRate;
+    if (f.TreeRate != -1)  TreeRate = f.TreeRate;
 }
 
-// ─── Hand-authored levels ─────────────────────────────────────────────────────
-// Each copies FP data, applies flags, then calls convert_format().
-// Fast_ch stays at its default (#234) — all Pascal level procs set Fast:=#234.
-
-void level1() {
-    load_level_fp(1);
-    apply_level_flags(1);
-    convert_format();
+// Settings that are "keep current unless set" in every game.
+static void apply_common(const VariantLevelFlags& f) {
+    if (f.EvapoRate >= 0) EvapoRate = f.EvapoRate;
+    if (f.SlowCh)   Slow_ch   = (char)f.SlowCh;
+    if (f.MediumCh) Medium_ch = (char)f.MediumCh;
+    if (f.FastCh)   Fast_ch   = (char)f.FastCh;
+    if (f.FloorPattern) {                         // MakeFloor(...)
+        Tile_ch = (char)f.FloorTile;
+        CF1 = f.CF1; CF2 = f.CF2; BF1 = f.BF1; BF2 = f.BF2;
+        FloorPattern = true;
+    }
+    if (f.FoundAdd >= 0) found_add(g_FoundSet, f.FoundAdd);
+    for (int i = 0; i <= T_MAX && i < 10; i++)
+        if (f.T[i] != T_KEEP) T[i] = f.T[i];
 }
 
-void level2() {
-    load_level_fp(2);
-    apply_level_flags(2);
+// ─── load_level ───────────────────────────────────────────────────────────────
+// Copy the level's FP rows into FP[] (1-indexed rows, 0-indexed cols),
+// run convert_format(), then apply the level's settings.
+static void load_level(int n) {
+    const LevelSet& s = *g_level_set;
+    for (int row = 1; row <= Y_SIZE; row++) {
+        memcpy(FP[row], s.fp[n - 1][row - 1], X_SIZE);
+        FP[row][X_SIZE] = '\0';
+    }
     convert_format();
-}
-
-void level4() {
-    load_level_fp(4);
-    apply_level_flags(4);
-    convert_format();
-}
-
-void level6() {
-    load_level_fp(6);
-    apply_level_flags(6);
-    convert_format();
-}
-
-void level8() {
-    load_level_fp(8);
-    apply_level_flags(8);
-    convert_format();
-}
-
-void level10() {
-    load_level_fp(10);
-    apply_level_flags(10);
-    convert_format();
-}
-
-void level12() {
-    load_level_fp(12);
-    apply_level_flags(12);
-    convert_format();
-}
-
-void level14() {
-    load_level_fp(14);
-    apply_level_flags(14);
-    convert_format();
-}
-
-void level16() {
-    load_level_fp(16);
-    apply_level_flags(16);
-    convert_format();
-}
-
-void level18() {
-    load_level_fp(18);
-    apply_level_flags(18);
-    convert_format();
-}
-
-void level20() {
-    load_level_fp(20);
-    apply_level_flags(20);
-    convert_format();
-}
-
-void level22() {
-    load_level_fp(22);
-    apply_level_flags(22);
-    convert_format();
-}
-
-void level24() {
-    load_level_fp(24);
-    apply_level_flags(24);
-    convert_format();
-}
-
-void level25() {
-    load_level_fp(25);
-    apply_level_flags(25);
-    convert_format();
+    apply_all_flags(s.flags[n]);
+    apply_common(s.flags[n]);
 }
 
 // ─── next_level ───────────────────────────────────────────────────────────────
-// Dispatch to the appropriate level function, or create_playfield() for
-// procedural (odd/even-not-listed) levels.
-// Port of KINGDOM5.INC Next_Level.
+// Load a hand-authored level, or create_playfield() for procedural levels,
+// then apply that level's special conditions.
+// Port of each game's Next_Level (plus its post-load "special conditions").
 void next_level() {
-    switch (Level) {
-        case  1: level1();  break;
-        case  2: level2();  break;
-        case  4: level4();  break;
-        case  6: level6();  break;
-        case  8: level8();  break;
-        case 10: level10(); break;
-        case 12: level12(); break;
-        case 14: level14(); break;
-        case 16: level16(); break;
-        case 18: level18(); break;
-        case 20: level20(); break;
-        case 22: level22(); break;
-        case 24: level24(); break;
-        case 25: level25(); break;
-        default: create_playfield(); break;
+    const LevelSet& s = *g_level_set;
+    bool in_range = Level >= 1 && Level <= s.num_levels;
+    if (in_range && s.has_fp[Level]) {
+        load_level(Level);
+        return;
+    }
+    create_playfield();
+    if (in_range && s.flags[Level].Special) {
+        apply_special_flags(s.flags[Level]);
+        apply_common(s.flags[Level]);
     }
 }

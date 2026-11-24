@@ -36,6 +36,9 @@
 #include "input.hpp"
 #include "playfield.hpp"
 #include "levels.hpp"
+#include "level_select.hpp"
+#include "player.hpp"
+#include <SDL2/SDL.h>
 #include <cstdlib>
 #include <cstring>
 
@@ -144,9 +147,155 @@ void tome_effects() {
     nosound();
 }
 
+// ─── Lost Adventures of Kroz tablets ─────────────────────────────────────────
+// Sweep the playfield turning every `from` tile into `to` (to < 0: leave the
+// tile unchanged and only redraw it), drawing `ch` in colour `fg` with a
+// sound(x*y) tone, as the Pascal loops do.  Presents at most once per frame so
+// the sweep is visible without vsync slowing it down.
+static void sweep_tiles(int from, int to, uint8_t ch, uint8_t fg, int delay) {
+    Uint32 last = SDL_GetTicks();
+    for (int x = X_BOT; x <= X_TOP; x++) {
+        for (int y = Y_BOT; y <= Y_TOP; y++) {
+            if (PF[x][y] != from) continue;
+            sound(x * y);
+            if (to >= 0) PF[x][y] = (uint8_t)to;
+            draw_cell(x, y, ch, fg, 0);
+            if (delay > 0) delay_ms(delay);
+            if (SDL_GetTicks() - last >= 16) { renderer_present(); last = SDL_GetTicks(); }
+        }
+    }
+    nosound();
+    renderer_present();
+}
+
+// Port of LOST5.MOV Prayer.
+static void lost_prayer() {
+    flash(8, 25, "On the Ancient Tablet is a short Mantra, a prayer...");
+    flash(8, 25, "You take a deep breath and speak the words aloud...");
+}
+
+// Port of LOST5.MOV Tablet_Message (identical in the ADVKROZ build).
+static void lost_tablet_message(int level) {
+    switch (level) {
+        case 1:  flash(5, 25, "Once again you uncover the hidden tunnel leading to Kroz!"); break;
+        case 2:  flash(7, 25, "Warning to all Adventurers:  No one returns from Kroz!"); break;
+        case 4:  flash(8, 25, "Adventurer, try the top right corner if you desire."); break;
+        case 6:  flash(6, 25, "A strange magical gravity force is tugging you downward!"); break;
+        case 8:  flash(10, 25, "Play this level as if viewing it from the side."); break;
+        case 9:  flash(10, 25, "Explorer, you fell into a trap with no way out!"); break;
+        case 10: flash(3, 25, "A magical forest grows out of control in this region of Kroz!"); break;
+        case 11: flash(14, 25, "The tunnel below contains a magic spell."); break;
+        case 18: flash(14, 25, "Adventurer, check the \"Valley of the M\"!"); break;
+        case 22: flash(16, 25, "These walls will seek to entrap you!"); break;
+        case 24: flash(12, 25, "You have choosen the greedy path Adventurer!"); break;
+        case 26:   // invisible walls become visible
+            flash(13, 25, "No one has ever made it to the 26th level!");
+            flash(7, 25, "You have shown exceptional skills to reach this far...");
+            flash(13, 25, "Therefore I grant you the power to see...");
+            sweep_tiles(TILE_IWALL, TILE_OWALL3, CH_WALL, 7, 0);
+            flash(20, 25, "Behold...your path awaits...");
+            break;
+        case 30:   // water turns to gold
+            lost_prayer();
+            flash(6, 25, "\"If goodness is in my heart, that which flows shall...\"");
+            sweep_tiles(TILE_RIVER, TILE_NUGGET, CH_NUGGET, 14, 1);
+            flash(25, 25, "\"...Turn to Gold!\"");
+            break;
+        case 32:   // trigger a Block Spell under the player
+            flash(14, 25, "Adventurer, your path will be cleared...");
+            PF[PX][PY] = TILE_BLOCKSPELL;
+            game_move(0, 0, false);
+            break;
+        case 37:   // rocks become gems
+            lost_prayer();
+            flash(4, 25, "\"Useless bits of rock, rubble and boulders, shall become...\"");
+            sweep_tiles(TILE_ROCK, TILE_GEM, CH_GEM, (uint8_t)GemColor, 4);
+            flash(20, 25, "\"...Precious Gems of value!\"");
+            break;
+        case 40: flash(5, 25, "You'll need two keys from level 38 to complete this level!"); break;
+        case 42:   // water becomes breakable blocks
+            lost_prayer();
+            flash(4, 25, "\"Barriers of water, like barriers in life, can always be...\"");
+            sweep_tiles(TILE_RIVER, TILE_ZBLOCK, CH_BLOCK, 6, 4);
+            flash(26, 25, "\"...Overcome!\"");
+            break;
+        case 46: flash(9, 25, "Follow the sequence if you wish to be successful."); break;
+        case 48:   // closed walls become gems
+            lost_prayer();
+            flash(9, 25, "\"A gift can be granted to those who are worthy...\"");
+            sweep_tiles(TILE_CWALL1, TILE_GEM, CH_GEM, (uint8_t)GemColor, 4);
+            flash(13, 25, "\"...And you are found worthy, Adventurer!\"");
+            break;
+        case 52: flash(18, 25, "Up 4 steps, then left 16 steps."); break;
+        case 54: flash(24, 25, "K stands from Kroz!"); break;
+        case 56:   // lava (river tiles) parts
+            sweep_tiles(TILE_RIVER, TILE_STOP, ' ', 7, 4);
+            flash(17, 25, "The Lava parts to give you access!");
+            break;
+        case 61:   // trigger an Open-Wall spell under the player
+            flash(9, 25, "Walls that block your progress shall be removed...");
+            PF[PX][PY] = TILE_OSPELL1;
+            game_move(0, 0, false);
+            break;
+        case 64:   // closed walls become gold
+            lost_prayer();
+            flash(10, 25, "\"Tnarg yna rerutnevda ohw sevivrus siht raf...\"");
+            sweep_tiles(TILE_CWALL1, TILE_NUGGET, CH_NUGGET, 14, 6);
+            flash(29, 25, "\"...Dlog!\"");
+            break;
+        case 66: flash(5, 25, "\"Figurit's Revenge\" appeared in the popular game Jumpman!"); break;
+        case 68:
+            flash(11, 25, "Suddendly, the lava begins to bubble and flow!");
+            LavaFlow = true; LavaRate = 75;
+            break;
+        case 71:   // reveal the blocks hidden on this level (see display_playfield)
+            lost_prayer();
+            flash(19, 25, "\"Those not blinded by hate...\"");
+            sweep_tiles(TILE_BLOCK, -1, CH_BLOCK, 6, 0);
+            flash(20, 25, "\"...will be allowed to see!\"");
+            break;
+        case 72: {
+            flash(6, 25, "You feel the entire chamber shiver for a brief moment...");
+            flash(9, 25, "then a message magically appears on the tablet...");
+            flash(3, 25, "\"Find the Sacred Tome of Kroz, use it's wisdom to free us...\"");
+            // for b:=1 to 25000 do sound(random(5000)+3000) — about a second of noise
+            Uint32 end = SDL_GetTicks() + 1000;
+            while (SDL_GetTicks() < end) { sound(rand() % 5000 + 3000); SDL_Delay(2); }
+            nosound();
+            flash(12, 25, "The the tablet disentagrates in your hands!");
+            flash(9, 25, "You wonder for a moment what the message meant...");
+            flash(6, 25, "And resume you journey no more enlightened than before.");
+            break;
+        }
+        case 74:
+            EvapoRate = 30;
+            flash(4, 25, "Suddenly an intense heat sweeps over this entire chamber...");
+            flash(5, 25, "You begin to sweat profusely and drink some of your water!");
+            break;
+        case 75:   // pits become rocks
+            lost_prayer();
+            flash(18, 25, "\"Ttocs Rellim Setalutargnoc Uoy!\"");
+            flash(5, 25, "Your palms sweat as the words echo through the chamber...");
+            sweep_tiles(TILE_PIT, TILE_ROCK, CH_ROCK, 7, 7);
+            flash(16, 25, "...Your eyes widen with anticipation!");
+            break;
+        default:
+            break;
+    }
+}
+
 // ─── tablet_message ──────────────────────────────────────────────────────────
-// Port of KINGDOM5.INC Tablet_Message.
+// Dispatches to the active game's Tablet_Message.  Caverns and Dungeons have an
+// empty Tablet_Message; the Super Kroz games' tablets aren't ported yet.
+static void kingdom_tablet_message(int level);
+
 void tablet_message(int level) {
+    if (level_set_is("lost") || level_set_is("lost_demo")) lost_tablet_message(level);
+    else if (level_set_is("kingdom"))                       kingdom_tablet_message(level);
+}
+
+// Port of KINGDOM5.INC Tablet_Message.
+static void kingdom_tablet_message(int level) {
     switch (level) {
         case 1:
             flash(5, 25, "Once again you uncover the hidden tunnel leading to Kroz!");

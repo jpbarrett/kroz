@@ -33,7 +33,9 @@
 #include "input.hpp"
 #include "audio.hpp"
 #include "types.hpp"
+#include "level_select.hpp"
 #include <cstdio>
+#include <cctype>
 #include <cstring>
 
 // ─── Text output ─────────────────────────────────────────────────────────────
@@ -172,6 +174,30 @@ void update_info() {
     g_fg = 7; g_bg = 0;
 }
 
+// ─── Game selection line / title bar ─────────────────────────────────────────
+// Title bar text: the game's title in upper case, without any "(...)" suffix.
+static void game_bar_text(char* out, size_t cap) {
+    const char* t = g_level_set->title;
+    size_t n = 0;
+    out[n++] = ' ';
+    for (const char* p = t; *p && *p != '(' && n + 2 < cap; p++)
+        out[n++] = (char)toupper((unsigned char)*p);
+    while (n > 1 && out[n - 1] == ' ') n--;
+    out[n++] = ' ';
+    out[n] = '\0';
+}
+
+// Row 24: which game's levels will be played, and how to change it.
+static void draw_game_choice() {
+    char line[81];
+    snprintf(line, sizeof line, "Game: %s", g_level_set->title);
+    draw_fill_rect(1, 24, 80, 24, 1);
+    draw_fill_rect(1, 2, 80, 2, 1);
+    int len = (int)strlen(line);
+    draw_string(40 - len / 2, 24, line, 15, 1);
+    draw_string(30, 25, "Press G to change game", 7, 1);
+}
+
 // ─── Title / difficulty-selection screen ─────────────────────────────────────
 // Port of KINGDOM3.INC Title() lines 74-125.
 // Draws a blue-background info screen with a flashing title bar.  Waits until
@@ -216,8 +242,11 @@ void title_screen() {
     // We poll SDL_PollEvent directly here because N/E/A/X are remapped to
     // movement codes in the game's translate_key(), so get_key() won't help.
     char chosen = 0;
+    draw_game_choice();
     while (!chosen) {
-        draw_string(30, 2, " KINGDOM OF KROZ II ", (uint8_t)(rand() % 16), 0);
+        char bar[81];
+        game_bar_text(bar, sizeof bar);
+        draw_string(40 - (int)strlen(bar) / 2, 2, bar, (uint8_t)(rand() % 16), 0);
         renderer_present();
         SDL_Delay(50);
 
@@ -236,6 +265,11 @@ void title_screen() {
                     case SDLK_e:        chosen = 'E'; break;
                     case SDLK_a:        chosen = 'A'; break;
                     case SDLK_x:        chosen = 'X'; break;
+                    case SDLK_g:        // choose which Kroz game's levels to play
+                        cycle_level_set();
+                        draw_game_choice();
+                        sound(500); SDL_Delay(30); nosound();
+                        break;
                     default: break;
                 }
             }

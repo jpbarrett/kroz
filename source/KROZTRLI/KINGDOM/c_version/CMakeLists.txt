@@ -36,6 +36,24 @@ add_custom_command(
 )
 add_custom_target(generate_levels DEPENDS "${LEVELS_HEADER}")
 
+# ─── Variant level data headers (other Kroz games) ───────────────────────────
+# One src/levels_data_<game>.hpp per game, parsed from the Pascal sources in
+# source/{KROZTRLI,SUPERKZ,LOSTKROZ,ADVKROZ}.
+set(VARIANT_LEVELS_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/assets/generate_variant_levels.py")
+set(VARIANT_LEVEL_HEADERS)
+foreach(game kingdom caverns dungeons return temple crusade lost lost_demo)
+    list(APPEND VARIANT_LEVEL_HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/src/levels_data_${game}.hpp")
+endforeach()
+
+add_custom_command(
+    OUTPUT  ${VARIANT_LEVEL_HEADERS}
+    COMMAND python3 "${VARIANT_LEVELS_SCRIPT}"
+    DEPENDS "${VARIANT_LEVELS_SCRIPT}"
+    COMMENT "Generating variant level data headers (levels_data_<game>.hpp)"
+    VERBATIM
+)
+add_custom_target(generate_variant_levels DEPENDS ${VARIANT_LEVEL_HEADERS})
+
 # ─── Source files ────────────────────────────────────────────────────────────
 set(SOURCES
     src/main.cpp
@@ -46,6 +64,7 @@ set(SOURCES
     src/ui.cpp
     src/playfield.cpp
     src/levels.cpp
+    src/level_select.cpp
     src/effects.cpp
     src/player.cpp
     src/creatures.cpp
@@ -54,8 +73,8 @@ set(SOURCES
 
 add_executable(kroz ${SOURCES})
 
-# font_data.hpp and levels_data.hpp must exist before compiling
-add_dependencies(kroz generate_font generate_levels)
+# font_data.hpp and levels_data_<game>.hpp must exist before compiling
+add_dependencies(kroz generate_font generate_variant_levels)
 
 # ─── Include paths ───────────────────────────────────────────────────────────
 target_include_directories(kroz PRIVATE

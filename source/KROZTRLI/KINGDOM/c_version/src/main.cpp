@@ -39,15 +39,43 @@
 #include "playfield.hpp"
 #include "levels.hpp"
 #include "game.hpp"
+#include "level_select.hpp"
+#include <cstring>
 
-int main(int /*argc*/, char* /*argv*/[]) {
+static void list_games() {
+    printf("Available games (--game <key>):\n");
+    for (int i = 0; i < level_set_count(); i++) {
+        const LevelSet* s = level_set_at(i);
+        printf("  %-10s %s (%d levels)\n", s->key, s->title, s->num_levels);
+    }
+}
+
+int main(int argc, char* argv[]) {
+    // ── Command line: --game <key>, --list-games ─────────────────────────────
+    for (int i = 1; i < argc; i++) {
+        if ((!strcmp(argv[i], "--game") || !strcmp(argv[i], "-g")) && i + 1 < argc) {
+            const char* key = argv[++i];
+            if (!select_level_set(key)) {
+                fprintf(stderr, "Unknown game '%s'.\n", key);
+                list_games();
+                return 1;
+            }
+        } else if (!strcmp(argv[i], "--list-games")) {
+            list_games();
+            return 0;
+        } else {
+            fprintf(stderr, "Usage: %s [--game <key>] [--list-games]\n", argv[0]);
+            return 1;
+        }
+    }
+
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO) != 0) {
         fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
         return 1;
     }
 
     SDL_Window* window = SDL_CreateWindow(
-        "Kingdom of Kroz II",
+        g_level_set->title,
         SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
         WIN_W, WIN_H,
         SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE);
@@ -86,8 +114,9 @@ int main(int /*argc*/, char* /*argv*/[]) {
     audio_init(); // failure is non-fatal; game runs silently
 
     // ── Phase 4: full game loop ───────────────────────────────────────────────
-    define_levels();
-    title_screen();  // sets Difficulty; returns immediately if player quits
+    title_screen();  // sets Difficulty and the game (G key); returns immediately if player quits
+    define_levels(); // load the chosen game's random-level object counts
+    SDL_SetWindowTitle(window, g_level_set->title);
 
     run_game();  // returns only when the player quits (Done == true)
 
