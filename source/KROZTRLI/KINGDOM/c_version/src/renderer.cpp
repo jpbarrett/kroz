@@ -107,7 +107,14 @@ static SDL_Texture* create_font_texture(SDL_Renderer* rend) {
 }
 
 // ─── Public API ──────────────────────────────────────────────────────────────
-bool renderer_init(SDL_Window* /*window*/, SDL_Renderer* renderer) {
+static SDL_Window* s_window = nullptr;
+
+void renderer_set_title(const char* title) {
+    if (s_window) SDL_SetWindowTitle(s_window, title);
+}
+
+bool renderer_init(SDL_Window* window, SDL_Renderer* renderer) {
+    s_window = window;
     s_renderer = renderer;
     s_font_tex = create_font_texture(renderer);
     if (!s_font_tex) return false;

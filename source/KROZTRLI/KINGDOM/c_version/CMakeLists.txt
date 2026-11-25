@@ -58,6 +58,18 @@ if(KROZ_GENERATE_HEADERS)
         VERBATIM
     )
     add_custom_target(generate_variant_levels DEPENDS ${VARIANT_LEVEL_HEADERS})
+
+    # Title sequence (logo, menu, menu pages) from each game's Title procedure.
+    set(TITLE_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/assets/generate_title_screens.py")
+    set(TITLE_HEADER "${CMAKE_CURRENT_SOURCE_DIR}/src/title_screens_data.hpp")
+    add_custom_command(
+        OUTPUT  "${TITLE_HEADER}"
+        COMMAND python3 "${TITLE_SCRIPT}"
+        DEPENDS "${TITLE_SCRIPT}"
+        COMMENT "Generating title screens header (title_screens_data.hpp)"
+        VERBATIM
+    )
+    add_custom_target(generate_title_screens DEPENDS "${TITLE_HEADER}")
 endif()
 
 # ─── Source files ────────────────────────────────────────────────────────────
@@ -74,6 +86,7 @@ set(SOURCES
     src/data_dir.cpp
     src/savegame.cpp
     src/highscore.cpp
+    src/title_menu.cpp
     src/effects.cpp
     src/player.cpp
     src/creatures.cpp
@@ -84,7 +97,7 @@ add_executable(kroz ${SOURCES})
 
 # font_data.hpp and levels_data_<game>.hpp must exist before compiling
 if(KROZ_GENERATE_HEADERS)
-    add_dependencies(kroz generate_font generate_variant_levels)
+    add_dependencies(kroz generate_font generate_variant_levels generate_title_screens)
 endif()
 
 # ─── Include paths ───────────────────────────────────────────────────────────

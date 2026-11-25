@@ -42,6 +42,8 @@
 #include "input.hpp"
 #include "playfield.hpp"
 #include "levels.hpp"
+#include "level_select.hpp"
+#include "title_screens.hpp"
 #include <cstdlib>
 #include <SDL2/SDL.h>
 
@@ -53,7 +55,18 @@ static constexpr uint32_t AI_TICK_MS = 50;
 // ─── run_game ─────────────────────────────────────────────────────────────────
 void run_game() {
     while (!Done) {
-        // ── New-game initialisation (Pascal "NewGame:" label) ──────────────────
+        // ── New game (Pascal "NewGame: Title; ...") ─────────────────────────────
+        // The title screen comes first every time, including after "play
+        // another game", so difficulty and game (G) can be changed.
+        title_logo();            // logo splash (Kroz trilogy, Lost Adventures)
+        if (Done) break;
+        title_screen();          // story + difficulty; sets the game (G); may set Done
+        if (Done) break;
+        title_menu();            // menu: instructions, story, ... ; hidden R = MixUp
+        if (Done) break;
+        define_levels();         // the chosen game's random-level object counts
+        renderer_set_title(g_level_set->title);
+
         Restart = false;
         Level   = 1;
         init_screen();   // resets all state, draws HUD labels

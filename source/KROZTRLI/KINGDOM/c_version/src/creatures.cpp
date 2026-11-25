@@ -36,6 +36,7 @@
 #include "renderer.hpp"
 #include "audio.hpp"
 #include "ui.hpp"
+#include "level_select.hpp"
 #include <cstdlib>
 #include <algorithm>
 
@@ -79,6 +80,23 @@ static bool is_blocker_tile(int t) {
 static int clamp_x(int v) { return std::max(1, std::min(66, v)); }
 static int clamp_y(int v) { return std::max(1, std::min(25, v)); }
 
+// ─── Creature flicker ────────────────────────────────────────────────────────
+// Kingdom, Caverns, Dungeons and Lost Adventures redraw slow creatures as Ä or
+// A and medium ones as ö or Ö at random each move (Move_Slow / Move_Medium:
+// "if random(2)=0 then Slow:=#142 else Slow:=#65").  Super Kroz doesn't.
+static bool creatures_flicker() {
+    return level_set_is("kingdom") || level_set_is("caverns") || level_set_is("dungeons") ||
+           level_set_is("lost") || level_set_is("lost_demo");
+}
+static uint8_t slow_glyph() {
+    if (creatures_flicker()) Slow_ch = (rand() % 2 == 0) ? (char)142 : (char)65;
+    return (uint8_t)Slow_ch;
+}
+static uint8_t medium_glyph() {
+    if (creatures_flicker()) Medium_ch = (rand() % 2 == 0) ? (char)148 : (char)153;
+    return (uint8_t)Medium_ch;
+}
+
 // ─── Player-gem-drain helper ──────────────────────────────────────────────────
 static void drain_gems(int amount, int sound_freq) {
     sound(sound_freq); delay_ms(25); nosound();
@@ -101,6 +119,7 @@ void move_slow() {
     if (SNum < 1) return;
 
     for (int loop = 1; loop <= SNum; loop++) {
+        if (Restart || Done) return;    // died (or quit) earlier in this loop
         do {  // "do-while-false" used as a structured goto-Continue block
             if (SX[loop] == 0) break;
             if (PF[SX[loop]][SY[loop]] != TILE_SLOW) {
@@ -126,7 +145,7 @@ void move_slow() {
             if (tile == TILE_NULL || (tile >= 68 && tile <= 74)) {
                 // Land on empty cell / trigger tile
                 PF[SX[loop]][SY[loop]] = TILE_SLOW;
-                draw_cell(SX[loop], SY[loop], (uint8_t)Slow_ch, 12, 0);
+                draw_cell(SX[loop], SY[loop], slow_glyph(), 12, 0);
 
             } else if (is_blocker_tile(tile)) {
                 // Hit a blocker — creature dies, block erased, player scores.
@@ -140,14 +159,15 @@ void move_slow() {
 
             } else if (tile == TILE_PLAYER) {
                 // Creature hit the player — drain 1 gem
-                PF[SX[loop]][SY[loop]] = TILE_NULL;
+                // The creature is used up; the player's tile stays (Pascal sets
+                // only SX:=Null here).
                 SX[loop] = 0;
                 drain_gems(1, 400);
 
             } else if (is_item_tile(tile)) {
                 // Creature overlaps an item — stays, plays grab sound
                 PF[SX[loop]][SY[loop]] = TILE_SLOW;
-                draw_cell(SX[loop], SY[loop], (uint8_t)Slow_ch, 12, 0);
+                draw_cell(SX[loop], SY[loop], slow_glyph(), 12, 0);
                 grab_sound();
 
             } else if (is_jump_tile(tile)) {
@@ -157,7 +177,7 @@ void move_slow() {
                 SX[loop] = (uint8_t)nx;
                 SY[loop] = (uint8_t)ny;
                 PF[SX[loop]][SY[loop]] = TILE_SLOW;
-                draw_cell(SX[loop], SY[loop], (uint8_t)Slow_ch, 12, 0);
+                draw_cell(SX[loop], SY[loop], slow_glyph(), 12, 0);
 
             } else {
                 // Default: jump through anything else too
@@ -166,7 +186,7 @@ void move_slow() {
                 SX[loop] = (uint8_t)nx;
                 SY[loop] = (uint8_t)ny;
                 PF[SX[loop]][SY[loop]] = TILE_SLOW;
-                draw_cell(SX[loop], SY[loop], (uint8_t)Slow_ch, 12, 0);
+                draw_cell(SX[loop], SY[loop], slow_glyph(), 12, 0);
             }
         } while (false);
 
@@ -188,6 +208,7 @@ void move_medium() {
     if (MNum < 1) return;
 
     for (int loop = 1; loop <= MNum; loop++) {
+        if (Restart || Done) return;    // died (or quit) earlier in this loop
         do {
             if (MX[loop] == 0) break;
             if (PF[MX[loop]][MY[loop]] != TILE_MEDIUM) {
@@ -210,7 +231,7 @@ void move_medium() {
 
             if (tile == TILE_NULL || (tile >= 68 && tile <= 74)) {
                 PF[MX[loop]][MY[loop]] = TILE_MEDIUM;
-                draw_cell(MX[loop], MY[loop], (uint8_t)Medium_ch, 10, 0);
+                draw_cell(MX[loop], MY[loop], medium_glyph(), 10, 0);
 
             } else if (is_blocker_tile(tile)) {
                 int bx = MX[loop], by = MY[loop];
@@ -221,13 +242,14 @@ void move_medium() {
                 sound_async({{800, 18}, {400, 20}});
 
             } else if (tile == TILE_PLAYER) {
-                PF[MX[loop]][MY[loop]] = TILE_NULL;
+                // The creature is used up; the player's tile stays (Pascal sets
+                // only MX:=Null here).
                 MX[loop] = 0;
                 drain_gems(2, 600);
 
             } else if (is_item_tile(tile)) {
                 PF[MX[loop]][MY[loop]] = TILE_MEDIUM;
-                draw_cell(MX[loop], MY[loop], (uint8_t)Medium_ch, 10, 0);
+                draw_cell(MX[loop], MY[loop], medium_glyph(), 10, 0);
                 grab_sound();
 
             } else {
@@ -237,7 +259,7 @@ void move_medium() {
                 MX[loop] = (uint8_t)nx;
                 MY[loop] = (uint8_t)ny;
                 PF[MX[loop]][MY[loop]] = TILE_MEDIUM;
-                draw_cell(MX[loop], MY[loop], (uint8_t)Medium_ch, 10, 0);
+                draw_cell(MX[loop], MY[loop], medium_glyph(), 10, 0);
             }
         } while (false);
 
@@ -258,6 +280,7 @@ void move_fast() {
     if (FNum < 1) return;
 
     for (int loop = 1; loop <= FNum; loop++) {
+        if (Restart || Done) return;    // died (or quit) earlier in this loop
         do {
             if (FX[loop] == 0) break;
             if (PF[FX[loop]][FY[loop]] != TILE_FAST) {
@@ -291,7 +314,8 @@ void move_fast() {
                 sound_async({{800, 18}, {400, 20}});
 
             } else if (tile == TILE_PLAYER) {
-                PF[FX[loop]][FY[loop]] = TILE_NULL;
+                // The creature is used up; the player's tile stays (Pascal sets
+                // only FX:=Null here).
                 FX[loop] = 0;
                 drain_gems(3, 800);
 
@@ -324,6 +348,7 @@ void move_mblock() {
     if (BNum < 1) return;
 
     for (int loop = 1; loop <= BNum; loop++) {
+        if (Restart || Done) return;    // died (or quit) earlier in this loop
         do {
             if (BX[loop] == 0) break;
             if (PF[BX[loop]][BY[loop]] != TILE_MBLOCK) {

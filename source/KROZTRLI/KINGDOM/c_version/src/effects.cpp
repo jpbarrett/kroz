@@ -75,6 +75,10 @@ void add_score(int what) {
 // Port of KINGDOM1.INC Dead.
 void dead(bool dead_dot)
 {
+    // Already dead (or quitting) this game: several hits can land in one tick
+    // (creature loops, walking into a creature); show the death once.
+    if (Restart || Done) return;
+
     // if(dead_dot) //invicibility mode!!!!!!!!!!!!!!!!!!!!!!!!!!
     // {
     //     Gems = 1000;

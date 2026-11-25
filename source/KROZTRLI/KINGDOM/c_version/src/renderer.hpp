@@ -48,6 +48,9 @@ extern const SDL_Color CGA_PALETTE[16];
 // Call once at startup; returns false on failure.
 bool renderer_init(SDL_Window* window, SDL_Renderer* renderer);
 
+// Set the window title (e.g. to the selected game's name).
+void renderer_set_title(const char* title);
+
 // Release font texture; call before SDL_Quit.
 void renderer_shutdown();
 

@@ -357,7 +357,7 @@ void shoot_right(int xway, int yway, bool human) {
     int x = PX;
     sound(x + 30);
     x++;
-    while (x < X_TOP) {
+    while (x <= X_TOP) {                 // Pascal: while (x<66) -> up to column 65
         int t = PF[x][PY];
         if (t == 4 || t == 6 || t == 13 || t == 14 || t == 22 || t == 25 ||
             t == 31 || t == 36 || t == 38 || t == 42 || t == 43 || t == 46 ||
@@ -400,7 +400,7 @@ void shoot_left(int xway, int yway, bool human) {
     int x = PX;
     sound(x + 30);
     x--;
-    while (x > X_BOT) {
+    while (x >= X_BOT) {                 // Pascal: while (x>1) -> down to column 2
         int t = PF[x][PY];
         if (t == 4 || t == 6 || t == 13 || t == 14 || t == 22 || t == 25 ||
             t == 31 || t == 36 || t == 38 || t == 42 || t == 43 || t == 46 ||
@@ -724,10 +724,10 @@ void game_move(int xway, int yway, bool human) {
                 int xl2=0, xr2=0, yl2=0, yr2=0;
                 for (int width = 1; width <= 4; width++) {
                     sound(30);
-                    if (PX-width > X_BOT) xl2 = width;
-                    if (PX+width < X_TOP) xr2 = width;
-                    if (PY-width > Y_BOT) yl2 = width;
-                    if (PY+width < Y_TOP) yr2 = width;
+                    if (PX-width >= X_BOT) xl2 = width;   // Pascal: PX-width>1
+                    if (PX+width <= X_TOP) xr2 = width;   // Pascal: PX+width<66
+                    if (PY-width >= Y_BOT) yl2 = width;   // Pascal: PY-width>1
+                    if (PY+width <= Y_TOP) yr2 = width;   // Pascal: PY+width<25
                     for (int x = PX-xl2; x <= PX+xr2; x++)
                         for (int y = PY-yl2; y <= PY+yr2; y++) {
                             int t2 = PF[x][y];
@@ -741,10 +741,10 @@ void game_move(int xway, int yway, bool human) {
                 delay_ms(100);
                 xl2=0; xr2=0; yl2=0; yr2=0;
                 for (int width = 1; width <= 4; width++) {
-                    if (PX-width > X_BOT) xl2 = width;
-                    if (PX+width < X_TOP) xr2 = width;
-                    if (PY-width > Y_BOT) yl2 = width;
-                    if (PY+width < Y_TOP) yr2 = width;
+                    if (PX-width >= X_BOT) xl2 = width;   // Pascal: PX-width>1
+                    if (PX+width <= X_TOP) xr2 = width;   // Pascal: PX+width<66
+                    if (PY-width >= Y_BOT) yl2 = width;   // Pascal: PY-width>1
+                    if (PY+width <= Y_TOP) yr2 = width;   // Pascal: PY+width<25
                     for (int x = PX-xl2; x <= PX+xr2; x++)
                         for (int y = PY-yl2; y <= PY+yr2; y++) {
                             int t2 = PF[x][y];
@@ -784,11 +784,37 @@ void game_move(int xway, int yway, bool human) {
                 go(xway, yway, human);
                 clear_keys();
                 flash(22, 25, "Oh no, a Bottomless Pit!");
-                // Simplified pit animation: just clear and show splat
-                draw_fill_rect(X_BOT, Y_BOT, X_TOP, Y_TOP, 6);
+            {
+                // The fall (KINGDOM5.INC / RETURN.PAS {Pit}): brown walls around a
+                // black shaft; the player drops down it 16 times, faster each
+                // time, with a falling tone; "<--- HALF WAY!!!" on the 8th fall
+                // (not in Super Kroz); then a "_" splat and a burst of noise.
+                draw_fill_rect(X_BOT, Y_BOT, X_TOP, Y_TOP, 6);   // window(2,2,65,24) bak(6)
+                draw_fill_rect(32, 2, 36, 24, 0);                // window(32,2,36,24) bak(0)
+                int freq = 3000;
+                for (int i = 1; i <= 16 && !Done; i++) {
+                    if (!sk()) {
+                        if (i == 8)      draw_string(38, 12, "<--- HALF WAY!!!", 15, 6);
+                        else if (i == 9) draw_string(38, 12, "                ", 15, 6);
+                    }
+                    for (int y = 2; y <= 24; y++) {
+                        freq -= 8;
+                        sound(freq);
+                        draw_cell(34, y, CH_PLAYER, 14, 0);
+                        Uint32 t0 = SDL_GetTicks();
+                        renderer_present();
+                        int left = (52 - 3 * i) - (int)(SDL_GetTicks() - t0);   // delay(52-3*i)
+                        if (left > 0) delay_ms(left);
+                        draw_cell(34, y, ' ', 0, 0);
+                    }
+                    nosound();
+                }
+                draw_cell(34, 24, '_', 14, 0);
                 renderer_present();
-                delay_ms(800);
-                draw_fill_rect(X_BOT, Y_BOT, X_TOP, Y_TOP, 0);
+                for (int i = 200; i > 0; i--) { sound(rand() % (i * 40) + 20); delay_ms(2); }   // splat noise
+                nosound();
+                clear_keys();
+            }
                 flash(29, 1, sk() ? "* SPLAT! *" : "* SPLAT!! *");
                 dead(false);
                 break;
@@ -1501,11 +1527,9 @@ void player_move() {
             while (PX == 0) {
                 int x = rand() % X_SIZE + X_BOT;
                 int y = rand() % Y_SIZE + Y_BOT;
-                int t = PF[x][y];
-                if (t == 0 || t == 32 || t == 33 || t == 37 || t == 39 ||
-                    t == 41 || t == 44 || t == 47 || (t >= 55 && t <= 57) ||
-                    (t >= 61 && t <= 63) || t == 67 || (t >= 68 && t <= 74) ||
-                    (t >= 224 && t <= 231))
+                // Only empty squares (KINGDOM.PAS: if PF[x,y] = Null), so a
+                // teleport never lands on (and erases) a hidden trap or wall.
+                if (PF[x][y] == TILE_NULL)
                     { PX = x; PY = y; PF[PX][PY] = TILE_PLAYER; }
             }
             nosound(); Replacement = 0; clear_keys();

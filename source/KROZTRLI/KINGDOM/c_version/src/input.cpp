@@ -34,6 +34,10 @@
 #include <cstdio>
 
 // ─── Internal key queue ──────────────────────────────────────────────────────
+// Holds at most 15 keys, like the PC BIOS keyboard buffer the original read
+// from: extra presses (e.g. auto-repeat while a long animation plays) are
+// dropped instead of replaying as a burst of moves afterwards.
+static constexpr size_t KEY_QUEUE_MAX = 15;
 static std::queue<uint8_t> s_key_queue;
 
 // ─── Bad key sound (inner procedure from Pascal GetKey) ──────────────────────
@@ -143,6 +147,16 @@ static uint8_t translate_key(const SDL_KeyboardEvent& ev) {
         case SDLK_LEFTPAREN:  return KEY_CHEAT_STAIRS;
         case SDLK_RIGHTPAREN: return KEY_CHEAT_MAX;
 
+        // ── Modifier and lock keys: silent (Shift is used for Shift+arrow
+        //    diagonals, so it mustn't buzz as a bad key) ──
+        case SDLK_LSHIFT: case SDLK_RSHIFT:
+        case SDLK_LCTRL:  case SDLK_RCTRL:
+        case SDLK_LALT:   case SDLK_RALT:
+        case SDLK_LGUI:   case SDLK_RGUI:
+        case SDLK_MODE:   case SDLK_CAPSLOCK:
+        case SDLK_NUMLOCKCLEAR: case SDLK_SCROLLLOCK:
+            return KEY_NONE;
+
         default:
             bad_key_sound();
             return KEY_NONE;
@@ -158,7 +172,7 @@ void input_pump() {
             s_key_queue.push(KEY_QUIT);
         } else if (ev.type == SDL_KEYDOWN) {
             uint8_t k = translate_key(ev.key);
-            if (k != KEY_NONE)
+            if (k != KEY_NONE && s_key_queue.size() < KEY_QUEUE_MAX)
                 s_key_queue.push(k);
         }
         // Ignore all other event types (mouse, window, etc.)

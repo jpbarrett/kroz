@@ -315,17 +315,6 @@ static void draw_title_body() {
     draw_string(1, 20, "                           helpful, others deadly...", 10, 1);
 }
 
-// Rows 15-16 (between the story and the movement hints): the original Kroz
-// movement keys, plus Shift + two arrows for diagonals on keyboards without
-// Home/End/PgUp/PgDn or a numpad.
-static void draw_key_help() {
-    static const char* const L1 = "Keys:  U I O = up-left, up, up-right    J K = left, right";
-    static const char* const L2 = "N M , = down-left, down, down-right    Shift+Up+Right = up-right, etc.";
-    draw_fill_rect(1, 15, 80, 16, 1);
-    draw_string(41 - (int)strlen(L1) / 2, 15, L1, 11, 1);
-    draw_string(41 - (int)strlen(L2) / 2, 16, L2, 11, 1);
-}
-
 // Rows 24-25: which game's levels will be played, and how to change it.
 static void draw_game_choice() {
     char line[81];
@@ -360,7 +349,6 @@ void title_screen() {
     // We poll SDL_PollEvent directly here because N/E/A/X are remapped to
     // movement codes in the game's translate_key(), so get_key() won't help.
     char chosen = 0;
-    draw_key_help();
     draw_game_choice();
     while (!chosen) {
         const TitleText& t = title_text();
@@ -388,7 +376,6 @@ void title_screen() {
                     case SDLK_g:        // choose which Kroz game's levels to play
                         cycle_level_set();
                         draw_title_body();
-                        draw_key_help();
                         draw_game_choice();
                         sound(500); SDL_Delay(30); nosound();
                         break;

@@ -120,10 +120,7 @@ int main(int argc, char* argv[]) {
     audio_init(); // failure is non-fatal; game runs silently
 
     // ── Phase 4: full game loop ───────────────────────────────────────────────
-    title_screen();  // sets Difficulty and the game (G key); returns immediately if player quits
-    define_levels(); // load the chosen game's random-level object counts
-    SDL_SetWindowTitle(window, g_level_set->title);
-
+    // run_game() shows the title screen before every new game.
     run_game();  // returns only when the player quits (Done == true)
 
     renderer_shutdown();
