@@ -40,6 +40,7 @@
 #include "levels.hpp"
 #include "game.hpp"
 #include "level_select.hpp"
+#include "data_dir.hpp"
 #include <cstring>
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
@@ -71,6 +72,8 @@ int main(int argc, char* argv[]) {
             return 1;
         }
     }
+
+    game_data_init();   // web: load saved games / high scores from browser storage
 
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO) != 0) {
         fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());

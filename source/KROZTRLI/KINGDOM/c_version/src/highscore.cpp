@@ -157,6 +157,7 @@ bool save(const std::string& path, const Entry list[ENTRIES]) {
         ok = ok && std::fwrite(rec, RECORD, 1, f) == 1;
     }
     ok = (std::fclose(f) == 0) && ok;
+    if (ok) game_data_flush();
     return ok;
 }
 

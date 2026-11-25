@@ -11,7 +11,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 #           cmake --build build-web
 #           -> build-web/web/{index.html, launcher.js, kroz.js, kroz.wasm}
 #           Serve that folder from any static web host (e.g. GitHub Pages).
-#           Saved games and high scores only last until the page is reloaded.
+#           Saved games and high scores are kept in the browser (IndexedDB).
 
 # ─── Find SDL2 ───────────────────────────────────────────────────────────────
 # The web build uses Emscripten's SDL2 port (-sUSE_SDL=2) instead.
@@ -112,6 +112,7 @@ if(EMSCRIPTEN)
         -sSTACK_SIZE=1048576
         -sALLOW_MEMORY_GROWTH=1
         -sENVIRONMENT=web
+        -lidbfs.js                  # game_data in browser storage (data_dir.cpp)
     )
     set(KROZ_WEB_DIR "${CMAKE_BINARY_DIR}/web")
     set_target_properties(kroz PROPERTIES

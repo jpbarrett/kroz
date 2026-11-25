@@ -127,6 +127,7 @@ void save_game() {
         ok = std::fwrite(&s, sizeof s, 1, f) == 1;
         ok = (std::fclose(f) == 0) && ok;
     }
+    if (ok) game_data_flush();
     delay_ms(1000);
     restore_border();
     if (!ok) {

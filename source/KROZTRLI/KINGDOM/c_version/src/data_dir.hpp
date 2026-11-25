@@ -40,3 +40,13 @@ const std::string& game_data_dir();
 
 // game_data_dir() + file
 std::string game_data_path(const std::string& file);
+
+// Web build: game_data lives in the browser's IndexedDB (Emscripten IDBFS),
+// so saves and high scores survive a page reload.
+//   game_data_init()  - call once at startup, before any game file is read:
+//                       mounts /game_data and loads what this browser stored.
+//   game_data_flush() - call after writing a file: copies it to IndexedDB.
+// If the browser refuses storage (e.g. some private-browsing modes) the files
+// stay in memory for the session.  Both are no-ops on the desktop.
+void game_data_init();
+void game_data_flush();

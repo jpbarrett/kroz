@@ -33,10 +33,56 @@
 #include <cstdlib>
 #include <filesystem>
 #include <system_error>
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 
 namespace fs = std::filesystem;
 
+#ifdef __EMSCRIPTEN__
+// Mount IDBFS on /game_data and pull in this site's stored files.
+// Returns 1 if persistent storage is available.
+EM_ASYNC_JS(int, kroz_idbfs_mount, (), {
+    try { FS.mkdir('/game_data'); } catch (e) { /* already exists */ }
+    try {
+        FS.mount(IDBFS, {}, '/game_data');
+        await new Promise((resolve, reject) =>
+            FS.syncfs(true, (err) => err ? reject(err) : resolve()));
+        Module.krozPersist = true;
+        return 1;
+    } catch (e) {
+        console.warn('Kroz: browser storage unavailable; saved games and high ' +
+                     'scores will last only until the page is reloaded.', e);
+        return 0;
+    }
+});
+
+// Copy /game_data to IndexedDB (if it was mounted).
+EM_ASYNC_JS(void, kroz_idbfs_flush, (), {
+    if (!Module.krozPersist) return;
+    await new Promise((resolve) => FS.syncfs(false, (err) => {
+        if (err) console.warn('Kroz: could not store saved data in the browser.', err);
+        resolve();
+    }));
+});
+#endif
+
+void game_data_init() {
+#ifdef __EMSCRIPTEN__
+    kroz_idbfs_mount();
+#endif
+}
+
+void game_data_flush() {
+#ifdef __EMSCRIPTEN__
+    kroz_idbfs_flush();
+#endif
+}
+
 static std::string resolve() {
+#ifdef __EMSCRIPTEN__
+    return "/game_data";                                    // IDBFS mount (web)
+#else
     if (const char* env = std::getenv("KROZ_DATA_DIR"); env && *env)
         return env;
 
@@ -49,6 +95,7 @@ static std::string resolve() {
     if (fs::is_directory(installed, ec))
         return fs::weakly_canonical(installed, ec).string();
     return (base / "game_data").string();                   // build tree
+#endif
 }
 
 const std::string& game_data_dir() {
