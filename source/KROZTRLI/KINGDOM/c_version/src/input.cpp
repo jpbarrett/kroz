@@ -46,11 +46,45 @@ static void bad_key_sound() {
     nosound();
 }
 
+// ─── Shift + two arrows = diagonal ───────────────────────────────────────────
+// For keyboards without Home/End/PgUp/PgDn or a numpad: hold Shift and press
+// two perpendicular arrows (e.g. Shift+Up+Right = NE).  No waiting: the move
+// happens when the second arrow goes down while the first is still held, and
+// key repeat keeps moving diagonally.  Shift + a single arrow does nothing.
+// The held arrow is read from SDL's keyboard state rather than tracked here,
+// because the title screen consumes key events on its own.
+static bool arrow_held(SDL_Scancode sc) {
+    const Uint8* state = SDL_GetKeyboardState(nullptr);
+    return state && state[sc];
+}
+
+static uint8_t shift_diagonal(SDL_Keycode sym) {
+    bool vertical = (sym == SDLK_UP || sym == SDLK_DOWN);
+    bool up = false, left = false;
+    if (vertical) {
+        up = (sym == SDLK_UP);
+        bool l = arrow_held(SDL_SCANCODE_LEFT), r = arrow_held(SDL_SCANCODE_RIGHT);
+        if (l == r) return KEY_NONE;           // no (or both) horizontal arrows held
+        left = l;
+    } else {
+        left = (sym == SDLK_LEFT);
+        bool u = arrow_held(SDL_SCANCODE_UP), d = arrow_held(SDL_SCANCODE_DOWN);
+        if (u == d) return KEY_NONE;           // no (or both) vertical arrows held
+        up = u;
+    }
+    if (up)  return left ? KEY_NW : KEY_NE;
+    return left ? KEY_SW : KEY_SE;
+}
+
 // ─── Translate a single SDL keydown event to a Pascal keycode ─────────────────
 // Returns KEY_NONE if the key should be ignored (bad key sound is played here).
 static uint8_t translate_key(const SDL_KeyboardEvent& ev) {
     // Modifier-agnostic: ignore Caps Lock / Num Lock state where possible.
     SDL_Keycode sym = ev.keysym.sym;
+
+    if ((ev.keysym.mod & KMOD_SHIFT) &&
+        (sym == SDLK_UP || sym == SDLK_DOWN || sym == SDLK_LEFT || sym == SDLK_RIGHT))
+        return shift_diagonal(sym);            // silently ignored until a pair is held
 
     switch (sym) {
         // ── 8-directional movement ──

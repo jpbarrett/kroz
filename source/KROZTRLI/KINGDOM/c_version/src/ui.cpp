@@ -174,32 +174,129 @@ void update_info() {
     g_fg = 7; g_bg = 0;
 }
 
-// ─── Game selection line / title bar ─────────────────────────────────────────
-// Title bar text: the game's title in upper case, without any "(...)" suffix.
-static void game_bar_text(char* out, size_t cap) {
-    const char* t = g_level_set->title;
-    size_t n = 0;
-    out[n++] = ' ';
-    for (const char* p = t; *p && *p != '(' && n + 2 < cap; p++)
-        out[n++] = (char)toupper((unsigned char)*p);
-    while (n > 1 && out[n - 1] == ' ') n--;
-    out[n++] = ' ';
-    out[n] = '\0';
+// ─── Per-game title screen text ──────────────────────────────────────────────
+// From each game's Title procedure (KINGDOM3.INC, CAVERNS3.INC, DUNGEON3.INC,
+// LOST3.TIT, RETURN.TIT, TEMPLE.TIT, CRUSADE.TIT).
+struct TitleText {
+    const char* key;
+    int         bar_x;          // flashing title / red bar position (row 2 / 3)
+    const char* bar;            // flashing title text
+    const char* story[6];       // rows 9-14
+    const char* through;        // end of the "move yourself (☻)" line
+    char        secret;         // secret-mode key: 'X' (Kroz trilogy) or '!'
+};
+
+static const TitleText TITLES[] = {
+    {"kingdom", 30, " KINGDOM OF KROZ II ", {
+        "  Kingdom of Kroz is a game of adventure, exploration and survival.   You are",
+        "  a fearless archaeologist in search of the Magical Amulet,  hidden somewhere",
+        "  deep in the vast and dangerous underground kingdom.   You enter the kingdom",
+        "  through a secret tunnel and ignite your brass lantern. Your only protection",
+        "  is a worn leather whip and your ingenuity.  Sweat beading on your forehead,",
+        "                you embark on a journey that may be your last..."},
+        ") through the kingdom.", 'X'},
+    {"caverns", 30, " CAVERNS OF KROZ II ", {
+        "  Caverns of Kroz is a game of adventure, exploration and survival.  You're a",
+        "  feerless archaeologist in search of the Priceless Amulet,  hidden somewhere",
+        "  deep in the vast and dangerous underground caverns.   You enter the caverns",
+        "  through a secret tunnel and ignite your brass lantern. Your only protection",
+        "  is a worn leather whip and your ingenuity.  Sweat beading on your forehead,",
+        "                you embark on a journey that may be your last..."},
+        ") through the Caverns.", 'X'},
+    {"dungeons", 29, " DUNGEONS OF KROZ II ", {
+        "  Dungeons of Kroz is a game of adventure, exploration and survival.  You are",
+        "  an intrepid archaeologist in search of the Magical Staff,  hidden somewhere",
+        "  deep in the vast and dangerous underground dungeons. You enter the dungeons",
+        "  through a secret tunnel and ignite your brass lantern. Your only protection",
+        "  is a worn leather whip and your ingenuity.  Sweat beading on your forehead,",
+        "                you embark on a journey that may be your last..."},
+        ") through the dungeons.", 'X'},
+    {"return", 32, " RETURN TO KROZ ", {
+        "  In your search for the precious Crown within the mysterious kingdom of Kroz",
+        "  you have blundered upon a secret passage leading deep into the Earth.  With",
+        "  your worn lantern you journey downward void of fear,  sweat beading on your",
+        "  forehead as you anticipate great treasures.  Undoubtedly, the Crown must be",
+        "  guarded by unspeakable dangers.  Still, armed with a whip and great courage",
+        "           you decide to continue your quest, and journey downward..."},
+        ") through the kingdom.", '!'},
+    {"temple", 32, " TEMPLE OF KROZ ", {
+        "  You've discovered a new passage leading deep into the trecherous kingdom of",
+        "  Kroz.  A message reveals that the Holy Grail awaits somewhere below.   With",
+        "  your worn lantern you journey downward void of fear,  sweat beading on your",
+        "  forehead as you anticipate great treasures.  Undoubtedly, the Grail must be",
+        "  guarded by unspeakable dangers.  Still, armed with a whip and great courage",
+        "           you decide to continue your quest, and journey downward..."},
+        ") through the kingdom.", '!'},
+    {"crusade", 26, " THE FINAL CRUSADE OF KROZ ", {
+        "  Battered and worn from your last adventures in the vast kingdom of Kroz you",
+        "  have decided to venture the underground just one last time.  Secret writing",
+        "  reveals the presence of the most fantastic treasure of all waiting beneath.",
+        "  So,  once again you grab your whip and crawl through the secret passageway.",
+        "  Can you survive? Will the many traps and creatures finally take their toll?",
+        "            In your heart you know you must go on, one last time..."},
+        ") through the kingdom.", '!'},
+    {"lost", 25, " THE LOST ADVENTURES OF KROZ ", {
+        "  Revitalized from the Fountain of Youth you uncovered in your last adventure",
+        "  through Kroz,  you decide it's time once again to explore the vast mystical",
+        "  kingdom.  From your last journey through the underground world of Kroz, you",
+        "  noticed a new tunnel that requires further investigation.  What new mystery",
+        "  awaits below?  Your adrenaline level rises as you decend the secret tunnels",
+        "               that lead into the heart of Kroz.  One more time..."},
+        ") through the kingdom.", '!'},
+};
+
+static const TitleText& title_text() {
+    const char* key = level_set_is("lost_demo") ? "lost" : g_level_set->key;   // same title
+    for (const TitleText& t : TITLES)
+        if (strcmp(t.key, key) == 0) return t;
+    return TITLES[0];
 }
 
-// Row 24: which game's levels will be played, and how to change it.
+// Rows 1-20 for the selected game: bars, credits, story and hints.
+static void draw_title_body() {
+    const TitleText& t = title_text();
+    draw_fill_rect(1, 1, 80, 20, 1);
+    draw_string(28,  1, "Apogee Software Presents",    14, 1);
+    int w = (int)strlen(t.bar);
+    draw_fill_rect(t.bar_x, 3, t.bar_x + w - 1, 3, 4);   // red bar, title width
+    draw_string(25,  5, "An Apogee Software Production", 15, 1);
+    draw_string(28,  7, "Created by Scott Miller",       15, 1);
+
+    for (int i = 0; i < 6; i++) draw_string(1, 9 + i, t.story[i], 3, 1);
+
+    const char* move = "         Use the cursor keys to move yourself (";
+    draw_string(1, 17, move, 10, 1);
+    int px = 1 + (int)strlen(move);
+    draw_cell(px, 17, CH_PLAYER, 14, 1);
+    draw_string(px + 1, 17, t.through, 10, 1);
+    draw_string(1, 18, "            Use your whip (press W) to destroy all nearby creatures.", 10, 1);
+    draw_string(1, 19, "       You are on your own to discover what other mysteries await--some", 10, 1);
+    draw_string(1, 20, "                           helpful, others deadly...", 10, 1);
+}
+
+// Rows 15-16 (between the story and the movement hints): the original Kroz
+// movement keys, plus Shift + two arrows for diagonals on keyboards without
+// Home/End/PgUp/PgDn or a numpad.
+static void draw_key_help() {
+    static const char* const L1 = "Keys:  U I O = up-left, up, up-right    J K = left, right";
+    static const char* const L2 = "N M , = down-left, down, down-right    Shift+Up+Right = up-right, etc.";
+    draw_fill_rect(1, 15, 80, 16, 1);
+    draw_string(41 - (int)strlen(L1) / 2, 15, L1, 11, 1);
+    draw_string(41 - (int)strlen(L2) / 2, 16, L2, 11, 1);
+}
+
+// Rows 24-25: which game's levels will be played, and how to change it.
 static void draw_game_choice() {
     char line[81];
     snprintf(line, sizeof line, "Game: %s", g_level_set->title);
     draw_fill_rect(1, 24, 80, 24, 1);
-    draw_fill_rect(1, 2, 80, 2, 1);
     int len = (int)strlen(line);
     draw_string(40 - len / 2, 24, line, 15, 1);
     draw_string(30, 25, "Press G to change game", 7, 1);
 }
 
 // ─── Title / difficulty-selection screen ─────────────────────────────────────
-// Port of KINGDOM3.INC Title() lines 74-125.
+// Port of each game's Title() story screen (KINGDOM3.INC lines 74-125 etc.).
 // Draws a blue-background info screen with a flashing title bar.  Waits until
 // the player presses a valid difficulty key, then sets Difficulty and shows the
 // chosen mode name.  Polls SDL events directly (bypassing the game input queue)
@@ -207,27 +304,7 @@ static void draw_game_choice() {
 void title_screen() {
     renderer_clear();
     draw_fill_rect(1, 1, 80, 25, 1);  // blue background
-
-    // Header (Pascal lines 76-84)
-    draw_string(28,  1, "Apogee Software Presents",    14, 1);
-    draw_fill_rect(30, 3, 49, 3, 4);  // red bar
-    draw_string(30,  3, "====================",         4, 4);
-    draw_string(25,  5, "An Apogee Software Production", 15, 1);
-    draw_string(28,  7, "Created by Scott Miller",       15, 1);
-
-    // Story text (Pascal lines 86-91)
-    draw_string(1,  9, "  Kingdom of Kroz is a game of adventure, exploration and survival.   You are", 3, 1);
-    draw_string(1, 10, "  a fearless archaeologist in search of the Magical Amulet,  hidden somewhere", 3, 1);
-    draw_string(1, 11, "  deep in the vast and dangerous underground kingdom.   You enter the kingdom", 3, 1);
-    draw_string(1, 12, "  through a secret tunnel and ignite your brass lantern. Your only protection", 3, 1);
-    draw_string(1, 13, "  is a worn leather whip and your ingenuity.  Sweat beading on your forehead,", 3, 1);
-    draw_string(1, 14, "                you embark on a journey that may be your last...", 3, 1);
-
-    // Movement / hints (Pascal lines 92-98)
-    draw_string(1, 17, "         Use the cursor keys to move yourself through the kingdom.", 10, 1);
-    draw_string(1, 18, "            Use your whip (press W) to destroy all nearby creatures.", 10, 1);
-    draw_string(1, 19, "       You are on your own to discover what other mysteries await--some", 10, 1);
-    draw_string(1, 20, "                           helpful, others deadly...", 10, 1);
+    draw_title_body();
 
     // Difficulty prompt (Pascal lines 100-104)
     draw_string(13, 22, "Are you a ",          14, 1);
@@ -242,11 +319,11 @@ void title_screen() {
     // We poll SDL_PollEvent directly here because N/E/A/X are remapped to
     // movement codes in the game's translate_key(), so get_key() won't help.
     char chosen = 0;
+    draw_key_help();
     draw_game_choice();
     while (!chosen) {
-        char bar[81];
-        game_bar_text(bar, sizeof bar);
-        draw_string(40 - (int)strlen(bar) / 2, 2, bar, (uint8_t)(rand() % 16), 0);
+        const TitleText& t = title_text();
+        draw_string(t.bar_x, 2, t.bar, (uint8_t)(rand() % 16), 0);
         renderer_present();
         SDL_Delay(50);
 
@@ -257,21 +334,28 @@ void title_screen() {
                 return;
             }
             if (ev.type == SDL_KEYDOWN) {
-                switch (ev.key.keysym.sym) {
+                SDL_Keycode sym = ev.key.keysym.sym;
+                bool bang = sym == SDLK_EXCLAIM ||
+                            (sym == SDLK_1 && (ev.key.keysym.mod & KMOD_SHIFT));
+                switch (sym) {
                     case SDLK_n:
                     case SDLK_SPACE:
                     case SDLK_RETURN:
                     case SDLK_KP_ENTER: chosen = 'N'; break;
                     case SDLK_e:        chosen = 'E'; break;
                     case SDLK_a:        chosen = 'A'; break;
-                    case SDLK_x:        chosen = 'X'; break;
                     case SDLK_g:        // choose which Kroz game's levels to play
                         cycle_level_set();
+                        draw_title_body();
+                        draw_key_help();
                         draw_game_choice();
                         sound(500); SDL_Delay(30); nosound();
                         break;
                     default: break;
                 }
+                // Secret mode: X in the Kroz trilogy, ! in Lost Adventures and Super Kroz.
+                char secret = title_text().secret;
+                if ((secret == 'X' && sym == SDLK_x) || (secret == '!' && bang)) chosen = 'X';
             }
         }
     }
