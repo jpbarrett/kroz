@@ -65,6 +65,8 @@ set(SOURCES
     src/playfield.cpp
     src/levels.cpp
     src/level_select.cpp
+    src/data_dir.cpp
+    src/savegame.cpp
     src/effects.cpp
     src/player.cpp
     src/creatures.cpp
@@ -99,6 +101,15 @@ target_include_directories(charview PRIVATE
 )
 target_link_libraries(charview PRIVATE ${SDL2_LIBRARIES})
 target_compile_options(charview PRIVATE -Wall -Wextra -Wno-unused-parameter)
+
+# ─── Install ─────────────────────────────────────────────────────────────────
+#   cmake --install build --prefix <dir>
+# installs <dir>/bin/kroz and creates <dir>/game_data, where the game keeps its
+# save files and high scores (it finds it as <exe dir>/../game_data).  That
+# directory must be writable by the player, so prefer a user-owned prefix,
+# e.g. --prefix ~/games/kroz.  $KROZ_DATA_DIR overrides the location.
+install(TARGETS kroz RUNTIME DESTINATION bin)
+install(DIRECTORY DESTINATION game_data)
 
 # ─── Build type defaults ─────────────────────────────────────────────────────
 if(NOT CMAKE_BUILD_TYPE)

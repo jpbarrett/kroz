@@ -29,7 +29,7 @@
 // ui.hpp — HUD, text output, border (ports of KINGDOM1.INC / KINGDOM4.INC)
 #pragma once
 #include <cstdint>
-#include <cstdint>
+#include <SDL2/SDL.h>
 
 // ─── Text output (replaces Pascal print / gotoxy+write) ─────────────────────
 void ui_print(int x, int y, const char* msg, uint8_t fg, uint8_t bg);
@@ -37,6 +37,13 @@ void ui_print_num(int y, int32_t num);  // HUD column number (cols 69-77)
 
 // ─── Flash message — cycles colors until a key is pressed ───────────────────
 void flash(int x, int y, const char* msg);
+
+// Like flash(), but returns the raw SDL key that was pressed (Escape if the
+// window is closed), for Y/N and A/B/C questions.
+SDL_Keycode flash_key(int x, int y, const char* msg);
+
+// Wait for any key and return it raw (Escape if the window is closed).
+SDL_Keycode wait_raw_key();
 
 // ─── Playfield border ────────────────────────────────────────────────────────
 void border();

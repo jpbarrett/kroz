@@ -53,3 +53,9 @@ void game_move(int xway, int yway, bool human);
 // Process one player input event (key dispatch).
 // Port of KINGDOM.PAS Player_Move.
 void player_move();
+
+// Timers and per-level flags reset before a level is loaded (stairs, restore).
+void reset_level_state();
+
+// Flash shown when a level begins: after the stairs, or after a restore.
+void show_level_start_message(bool restored);

@@ -81,6 +81,48 @@ void flash(int x, int y, const char* msg) {
     restore_border();
 }
 
+// ─── Raw-key prompts ─────────────────────────────────────────────────────────
+// For questions whose answers the game's key map would turn into moves
+// (N = down-left) or reject (A/B/C): read the key straight from SDL.
+// Window close counts as Escape.  Only fresh key presses count: events stamped
+// before the prompt appeared (a movement key still in SDL's queue) and
+// auto-repeats of a held key are ignored, so they can't answer the question.
+static SDL_Keycode poll_raw_key(Uint32 since) {
+    SDL_Event ev;
+    while (SDL_PollEvent(&ev)) {
+        if (ev.type == SDL_QUIT) return SDLK_ESCAPE;
+        if (ev.type == SDL_KEYDOWN && !ev.key.repeat &&
+            SDL_TICKS_PASSED(ev.key.timestamp, since))      // pressed at/after `since`
+            return ev.key.keysym.sym;
+    }
+    return SDLK_UNKNOWN;
+}
+
+SDL_Keycode flash_key(int x, int y, const char* msg) {
+    const Uint32 since = SDL_GetTicks();
+    clear_keys();
+    uint8_t counter = 13;
+    SDL_Keycode k = SDLK_UNKNOWN;
+    while (k == SDLK_UNKNOWN) {
+        counter = (counter >= 15) ? 13 : counter + 1;
+        draw_string(x, y, msg, counter, 0);
+        renderer_present();
+        SDL_Delay(20);
+        k = poll_raw_key(since);
+    }
+    restore_border();
+    return k;
+}
+
+SDL_Keycode wait_raw_key() {
+    const Uint32 since = SDL_GetTicks();
+    clear_keys();
+    renderer_present();
+    SDL_Keycode k;
+    while ((k = poll_raw_key(since)) == SDLK_UNKNOWN) SDL_Delay(10);
+    return k;
+}
+
 // ─── Border ──────────────────────────────────────────────────────────────────
 // Draws the 4-sided playfield border (cols 1-66, rows 1-25) in random colours.
 // Matches Pascal Border in KINGDOM1.INC lines 339-360.

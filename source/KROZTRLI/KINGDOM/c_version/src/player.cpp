@@ -38,6 +38,7 @@
 #include "playfield.hpp"
 #include "levels.hpp"
 #include "level_select.hpp"
+#include "savegame.hpp"
 #include <cstdlib>
 #include <cctype>
 #include <SDL2/SDL.h>
@@ -124,6 +125,49 @@ static void trigger_trap(bool place, int i, uint8_t ch) {
         }
         delay_ms(5);
     }
+}
+
+// ─── reset_level_state ───────────────────────────────────────────────────────
+// Timers and per-level flags reset before loading a level (stairs, restore).
+void reset_level_state() {
+    T[1]=5; T[2]=6; T[3]=7; T[8]=7;
+    T[4]=0; T[5]=0; T[6]=0;
+    GenNum = 0; TreeRate = -1; LavaFlow = false; EvapoRate = 0;
+    MagicEWalls = false; HideLevel = false; HideOpenWall = false;
+    HideRock = false; HideStairs = false; HideGems = false;
+    HideMBlock = false; HideTrap = false; HideCreate = false;
+    GravOn = false; GravRate = 0; GravCounter = 0;
+    Bonus = 0; Sideways = false; Replacement = 0;
+}
+
+// ─── show_level_start_message ────────────────────────────────────────────────
+// The flash shown when a level begins after the stairs (restored = false) or
+// after restoring a saved game (restored = true), per game.
+void show_level_start_message(bool restored) {
+    if (level_set_is("return") || level_set_is("temple")) {
+        if (Level == 20)
+            flash(10, 25, "You've finally reached the deepest level of Kroz!");
+        else
+            flash(restored && level_set_is("temple") ? 17 : 16, 25, "Press any key to begin this level.");
+    } else if (level_set_is("crusade")) {
+        if (Level == 20 || Level == 25)
+            flash(9, 25, "You've finally reached the deepest chamber of Kroz!");
+        else
+            flash(17, 25, "Press any key to begin this level.");
+    } else if (!restored && level_set_is("caverns")) {    // CAVERNS5.INC: no generic prompt
+        if (Level == 31)
+            flash(9, 25, "You see a wonderful vision floating above the lava!");
+        if (Level == 40)
+            flash(16, 25, "You have found the Temple of Kroz!");
+    } else if (!restored && level_set_is("dungeons")) {   // DUNGEON5.INC
+        if (Level == 30)
+            flash(9, 25, "You have finally reached the last dungeon of Kroz!");
+    } else if (!restored && Level == 75)
+        flash(9, 25, "You've finally reached the deepest chamber of Kroz!");
+    else if (Sideways)
+        flash(13, 25, "Press any key to begin this SIDEWAYS level.");
+    else
+        flash(17, 25, "Press any key to begin this level.");
 }
 
 // ─── Super Kroz helpers ──────────────────────────────────────────────────────
@@ -465,17 +509,10 @@ void game_move(int xway, int yway, bool human) {
                     clear_keys();
                 }
                 foot_step();
-                T[1]=5; T[2]=6; T[3]=7; T[8]=7;
-                T[4]=0; T[5]=0; T[6]=0;
                 // Clear per-level flags from FoundSet
                 for (int f : {0,8,15,17,19,20,21,22,26,28,36,66})
                     found_remove(g_FoundSet, f);
-                GenNum = 0; TreeRate = -1; LavaFlow = false; EvapoRate = 0;
-                MagicEWalls = false; HideLevel = false; HideOpenWall = false;
-                HideRock = false; HideStairs = false; HideGems = false;
-                HideMBlock = false; HideTrap = false; HideCreate = false;
-                GravOn = false; GravRate = 0; GravCounter = 0;
-                Bonus = 0; Sideways = false; Replacement = 0;
+                reset_level_state();
 
                 // Loads the level; next_level() also applies the game's
                 // post-load special conditions (e.g. Kingdom L9 trees, L15 lava).
@@ -487,30 +524,7 @@ void game_move(int xway, int yway, bool human) {
                 I_WhipPower = WhipPower; I_Difficulty = Difficulty;
                 I_PX = PX; I_PY = PY; I_FoundSet = g_FoundSet;
 
-                if (level_set_is("caverns")) {             // CAVERNS5.INC: no generic prompt
-                    if (Level == 31)
-                        flash(9, 25, "You see a wonderful vision floating above the lava!");
-                    if (Level == 40)
-                        flash(16, 25, "You have found the Temple of Kroz!");
-                } else if (level_set_is("dungeons")) {     // DUNGEON5.INC
-                    if (Level == 30)
-                        flash(9, 25, "You have finally reached the last dungeon of Kroz!");
-                } else if (level_set_is("return") || level_set_is("temple")) {
-                    if (Level == 20)
-                        flash(10, 25, "You've finally reached the deepest level of Kroz!");
-                    else
-                        flash(16, 25, "Press any key to begin this level.");
-                } else if (level_set_is("crusade")) {
-                    if (Level == 20 || Level == 25)
-                        flash(9, 25, "You've finally reached the deepest chamber of Kroz!");
-                    else
-                        flash(17, 25, "Press any key to begin this level.");
-                } else if (Level == 75)
-                    flash(9, 25, "You've finally reached the deepest chamber of Kroz!");
-                else if (Sideways)
-                    flash(13, 25, "Press any key to begin this SIDEWAYS level.");
-                else
-                    flash(17, 25, "Press any key to begin this level.");
+                show_level_start_message(false);
                 break;
             }
 
@@ -1527,12 +1541,19 @@ void player_move() {
         case KEY_SHOW_FOUND:  g_FoundSet.reset(); break; // clear — show all messages again
         case KEY_HIDE_FOUND:  g_FoundSet.set();   break; // fill  — suppress all messages
 
+        // Cheats work in secret mode only (KINGDOM4.INC GetKey: if Difficulty=9).
         case KEY_CHEAT_STAIRS:
+            if (Difficulty != 9) break;
             if (PX + 1 <= X_TOP) { PF[PX+1][PY] = TILE_STAIRS; draw_cell(PX+1, PY, CH_STAIRS, 15, 7); }
+            sound(2000); delay_ms(40); nosound();
             break;
         case KEY_CHEAT_MAX:
+            if (Difficulty != 9) break;
             Gems = 150; Whips = 99; Teleports = 99; Keys = 9; update_info();
             break;
+
+        case KEY_SAVE:    save_game();    break;
+        case KEY_RESTORE: restore_game(); break;
 
         default: break;
     }
