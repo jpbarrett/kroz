@@ -38,6 +38,7 @@
 #include "levels.hpp"
 #include "level_select.hpp"
 #include "player.hpp"
+#include "highscore.hpp"
 #include <SDL2/SDL.h>
 #include <cstdlib>
 #include <cstring>
@@ -117,7 +118,7 @@ void dead(bool dead_dot)
     }
     clear_keys();
 
-    Restart = true;
+    high_score(true);       // KINGDOM1.INC Dead ends with High_Score(true)
 }
 
 // ─── tome_message ─────────────────────────────────────────────────────────────
@@ -624,7 +625,8 @@ static void show_epilogue(const Epilogue& e) {
     flash(21, 25, "Press any key, Adventurer.");
 }
 
-// Won: banner on the border's top row (x, text and colour per game).
+// Won: banner on the border's top row (x, text and colour per game), then the
+// high-score table (Won calls High_Score(false)).
 static void show_won_banner() {
     struct Banner { const char* key; int x; const char* text; uint8_t fg; };
     static const Banner BANNERS[] = {
@@ -642,7 +644,7 @@ static void show_won_banner() {
     for (const Banner& b : BANNERS)
         if (level_set_is(b.key)) { draw_string(b.x, 1, b.text, b.fg, (uint8_t)BB); break; }
     renderer_present();
-    wait_any_key();
+    high_score(false);
 }
 
 void end_routine() {

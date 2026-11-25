@@ -300,7 +300,8 @@ void hit(int x, int y, uint8_t ch) {
         case 83: draw_cell(x, y, CH_SHOOTLEFT,  7, 0); break;
         case 46: {
             // Statue: random chance to destroy
-            for (int i2 = 3000; i2 >= 20; i2--) sound(rand() % i2); sound(90);
+            for (int i2 = 3000; i2 >= 20; i2--) sound(rand() % i2);
+            sound(90);
             if (rand() % 50 < WhipPower) {
                 draw_cell(x, y, ' ', 0, 0); PF[x][y] = 0;
                 for (int i2 = 1; i2 <= 3200; i2++) sound(rand() % 5000);

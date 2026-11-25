@@ -541,7 +541,7 @@ def main(argv):
         print(f"{key:10s} {len(hand):2d} hand-authored / {g['bottom']} levels, "
               f"{len(g['dfs'])} DF strings -> {os.path.relpath(path, SRC_DIR + '/..')}")
         for w in g["warnings"]:
-            print(f"    warning: {w}")
+            print(f"    note: {w}")
 
 if __name__ == "__main__":
     main(sys.argv[1:])

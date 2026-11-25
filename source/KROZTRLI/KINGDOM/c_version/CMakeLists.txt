@@ -23,20 +23,7 @@ add_custom_command(
 )
 add_custom_target(generate_font DEPENDS "${FONT_HEADER}")
 
-# ─── Level data header generation ────────────────────────────────────────────
-set(LEVELS_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/assets/generate_levels.py")
-set(LEVELS_HEADER "${CMAKE_CURRENT_SOURCE_DIR}/src/levels_data.hpp")
-
-add_custom_command(
-    OUTPUT  "${LEVELS_HEADER}"
-    COMMAND python3 "${LEVELS_SCRIPT}"
-    DEPENDS "${LEVELS_SCRIPT}"
-    COMMENT "Generating level data header (levels_data.hpp)"
-    VERBATIM
-)
-add_custom_target(generate_levels DEPENDS "${LEVELS_HEADER}")
-
-# ─── Variant level data headers (other Kroz games) ───────────────────────────
+# ─── Level data headers (one per Kroz game) ─────────────────────────────────
 # One src/levels_data_<game>.hpp per game, parsed from the Pascal sources in
 # source/{KROZTRLI,SUPERKZ,LOSTKROZ,ADVKROZ}.
 set(VARIANT_LEVELS_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/assets/generate_variant_levels.py")
@@ -67,6 +54,7 @@ set(SOURCES
     src/level_select.cpp
     src/data_dir.cpp
     src/savegame.cpp
+    src/highscore.cpp
     src/effects.cpp
     src/player.cpp
     src/creatures.cpp

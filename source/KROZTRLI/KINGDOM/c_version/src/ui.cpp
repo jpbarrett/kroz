@@ -170,7 +170,6 @@ void draw_hud_labels() {
 
     // Command hints — bright initial letter, then normal text
     auto hint = [&](int row, char letter, const char* rest) {
-        char lb[2] = {letter, '\0'};
         draw_cell(70, row, (uint8_t)letter, 15, 1);
         draw_string(71, row, rest, 7, 1);
     };
