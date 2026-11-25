@@ -41,7 +41,8 @@ void tome_message();
 // Port of KINGDOM5.INC Tablet_Message.
 void tablet_message(int level);
 
-// Port of KINGDOM1.INC End_Routine (Level 25 completion).
+// Stairs on the game's last level: End_Routine (transport, score tally,
+// the game's epilogue) followed by its Won banner. Sets Restart.
 void end_routine();
 
 // Level transition animation: clear playfield, load next level, display it.

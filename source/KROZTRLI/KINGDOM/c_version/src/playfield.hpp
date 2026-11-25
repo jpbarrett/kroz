@@ -48,3 +48,7 @@ void create_playfield();
 // Render the entire playfield (PF[2..65][2..24]) to the screen.
 // Port of KINGDOM4.INC Display_Playfield.
 void display_playfield();
+
+// Draw tile 24, the game's goal item: Kingdom's Tome, Return's Crown,
+// Temple's Grail or Crusade's Fountain of Youth.
+void draw_goal_item(int x, int y);

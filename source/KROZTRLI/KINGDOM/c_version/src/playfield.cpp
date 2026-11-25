@@ -190,6 +190,18 @@ void create_playfield() {
     }
 }
 
+// ─── draw_goal_item ──────────────────────────────────────────────────────────
+// Kingdom: Tome col(31,31) bak(5) • Return/Temple: Crown/Grail col(15,15)
+// • Crusade: Youth col(15,15) bak(4,0)  (each game's Display_Playfield).
+void draw_goal_item(int x, int y) {
+    if (level_set_is("return") || level_set_is("temple"))
+        draw_cell(x, y, CH_CROWN, 15, 0);
+    else if (level_set_is("crusade"))
+        draw_cell(x, y, CH_YOUTH, 15, 4);
+    else
+        draw_cell(x, y, CH_TOME, 15, 5);
+}
+
 // ─── display_playfield ───────────────────────────────────────────────────────
 // Renders the visible playfield (PF[X_BOT..X_TOP][Y_BOT..Y_TOP]) to screen.
 // Port of KINGDOM4.INC Display_Playfield (lines 242-341).
@@ -250,7 +262,13 @@ void display_playfield() {
                     else draw_cell(x, y, CH_SPEEDTIME, 11, 0);
                     break;
                 case 16:  // Trap
-                    if (!HideTrap) draw_cell(x, y, CH_TRAP, 7, 0);
+                    if (!HideTrap) {
+                        // Super Kroz disguises a trap as "?" 1 time in 120.
+                        if (level_set_is_super_kroz() && rand() % 120 == 0)
+                            draw_cell(x, y, CH_CHANCE, 15, 0);
+                        else
+                            draw_cell(x, y, CH_TRAP, 7, 0);
+                    }
                     break;
                 case 17:  // River — Level 56 shows as lava
                     if (Level == 56) draw_cell(x, y, CH_LAVA, 12, 4);
@@ -272,8 +290,8 @@ void display_playfield() {
                     draw_cell(x, y, CH_LAVA, 12, 4);   break;
                 case 23:  // Pit
                     draw_cell(x, y, CH_PIT, 7, 0);     break;
-                case 24:  // Tome
-                    draw_cell(x, y, CH_TOME, 15, 5);   break;
+                case 24:  // Tome / Crown / Grail / Fountain of Youth
+                    draw_goal_item(x, y);              break;
                 case 25:  // Tunnel
                     draw_cell(x, y, CH_TUNNEL, 15, 0); break;
                 case 26:  // Freeze

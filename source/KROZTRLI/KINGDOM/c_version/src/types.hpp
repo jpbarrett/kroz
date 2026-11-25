@@ -56,6 +56,8 @@ static constexpr uint8_t CH_BOMB       = 157;  // ¥  {B}
 static constexpr uint8_t CH_LAVA       = 178;  // ▓  {V}
 static constexpr uint8_t CH_PIT        = 176;  // ░  {=}
 static constexpr uint8_t CH_TOME       = 12;   // ♀  {A}
+static constexpr uint8_t CH_CROWN      = 5;    // ♣  {A} Return: Crown, Temple: Grail
+static constexpr uint8_t CH_YOUTH      = 3;    // ♥  {A} Crusade: Fountain of Youth
 static constexpr uint8_t CH_TUNNEL     = 239;  // ∩  {U}
 static constexpr uint8_t CH_FREEZE     = 159;  // ƒ  {Z}
 static constexpr uint8_t CH_NUGGET     = 15;   // ☼  {*}

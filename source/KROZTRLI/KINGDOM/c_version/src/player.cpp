@@ -126,6 +126,53 @@ static void trigger_trap(bool place, int i, uint8_t ch) {
     }
 }
 
+// ─── Super Kroz helpers ──────────────────────────────────────────────────────
+static bool sk()            { return level_set_is_super_kroz(); }
+static bool sk_time_names() { return level_set_is("temple") || level_set_is("crusade"); }
+
+// ─── super_kroz_goal_item ────────────────────────────────────────────────────
+// Tile 24 in Return (Crown), Temple (Grail) and Crusade (Fountain of Youth).
+// The item turns into the stairs down.  Crusade's level-20 Fountain is an
+// illusion.  Ports of RETURN.PAS {Crown}, TEMPLE.PAS {Grail}, CRUSADE.PAS {Youth}.
+static void super_kroz_goal_item(int xway, int yway) {
+    const int gx = PX + xway, gy = PY + yway;
+    const bool youth = level_set_is("crusade");
+
+    auto shimmer = [&](auto draw) {
+        for (int x = 1; x <= 24; x++)
+            for (int y = 5; y >= 1; y--) {
+                sound(x * 45 + y * 10); delay_ms(y * 3); nosound(); delay_ms(40);
+                draw();
+                renderer_present();
+            }
+    };
+
+    if (youth && Level == 20) {               // "illusion found"
+        shimmer([&] { draw_cell(gx, gy, CH_STAIRS, rand() % 16, rand() % 8); });
+        PF[gx][gy] = TILE_STAIRS;
+        draw_cell(gx, gy, CH_STAIRS, 16, 7);
+        clear_keys();
+        flash(4, 25, "Oh no, it was only an illusion! Where is the real Fountain?");
+        clear_keys();
+        flash(7, 25, "Your quest for the Fountain of Youth must continue...!");
+        return;
+    }
+
+    const uint8_t glyph = youth ? CH_YOUTH : CH_CROWN;
+    shimmer([&] { draw_cell(gx, gy, glyph, rand() % 16, rand() % 16); });
+    draw_cell(gx, gy, CH_STAIRS, 16, youth ? 2 : 4);
+    PF[gx][gy] = TILE_STAIRS;
+    Score += youth ? 5000 : 2500;
+    update_info();
+    clear_keys();
+    if (level_set_is("return"))
+        flash(13, 25, "The Crown is finally yours--25,000 points!");
+    else if (level_set_is("temple"))
+        flash(10, 25, "The Holy Grail is finally yours--25,000 points!");
+    else
+        flash(10, 25, "You found the Fountain of Youth--50,000 points!");
+}
+
 // ─── hit ─────────────────────────────────────────────────────────────────────
 // Whip hits the tile at (x, y). Port of KINGDOM4.INC Hit.
 void hit(int x, int y, uint8_t ch) {
@@ -149,6 +196,7 @@ void hit(int x, int y, uint8_t ch) {
             uint8_t display_ch = (thing == 4) ? CH_BLOCK : (thing == 19) ? CH_FOREST : CH_TREE;
             uint8_t dfg = (thing == 20 || thing == 252) ? 6 : (thing == 19) ? 2 : 6;
             uint8_t dbg = (thing == 20 || thing == 252) ? 2 : 0;
+            if (sk() && thing == 19) { dfg = 6; dbg = 2; }   // Super Kroz: Forest drawn like Tree
             if (rand() % 7 < i2) {
                 draw_cell(x, y, ' ', 0, 0);
                 PF[x][y] = 0;
@@ -180,7 +228,7 @@ void hit(int x, int y, uint8_t ch) {
         case 21: draw_cell(x, y, CH_BOMB,  15, 0); break;
         case 22: draw_cell(x, y, CH_LAVA,  12, 4); break;
         case 23: draw_cell(x, y, CH_PIT,    7, 0); break;
-        case 24: draw_cell(x, y, CH_TOME,  15, 5); break;
+        case 24: draw_goal_item(x, y); break;
         case 25: draw_cell(x, y, CH_TUNNEL, 15, 0); break;
         case 26: draw_cell(x, y, CH_FREEZE, 11, 0); break;
         case 27: draw_cell(x, y, CH_NUGGET, 14, 0); break;
@@ -243,7 +291,15 @@ void hit(int x, int y, uint8_t ch) {
             break;
         case 0: draw_cell(x, y, ' ', 0, 0); break;
         default: {
-            draw_cell(x, y, (uint8_t)toupper((char)thing), 15, 6);
+            if (sk()) {
+                // Super Kroz Hit: the whip destroys letters/punctuation.
+                PF[x][y] = 0;
+                draw_cell(x, y, ' ', 0, 0);
+                for (int i2 = 1500; i2 >= 20; i2 -= 15) sound(rand() % i2);
+                sound(90);
+            } else {
+                draw_cell(x, y, (uint8_t)toupper((char)thing), 15, 6);
+            }
             break;
         }
     }
@@ -375,7 +431,8 @@ void game_move(int xway, int yway, bool human) {
                     block_sound(); add_score(4); clear_keys();
                     if (!found_has(g_FoundSet, 4)) {
                         found_add(g_FoundSet, 4);
-                        flash(17, 25, "A Breakable Wall blocks your way.");
+                        if (sk()) flash(18, 25, "A Crumbled Wall blocks your way.");
+                        else      flash(17, 25, "A Breakable Wall blocks your way.");
                     }
                 }
                 break;
@@ -394,7 +451,10 @@ void game_move(int xway, int yway, bool human) {
                 go(xway, yway, human);
                 clear_keys();
 
-                if (Level == g_level_set->num_levels) { end_routine(); return; }
+                if (Level == g_level_set->num_levels) {
+                    end_routine();
+                    return;
+                }
 
                 if (MixUp) Level = rand() % g_level_set->mixup_range + 2;
                 else Level++;
@@ -427,7 +487,25 @@ void game_move(int xway, int yway, bool human) {
                 I_WhipPower = WhipPower; I_Difficulty = Difficulty;
                 I_PX = PX; I_PY = PY; I_FoundSet = g_FoundSet;
 
-                if (Level == 75)
+                if (level_set_is("caverns")) {             // CAVERNS5.INC: no generic prompt
+                    if (Level == 31)
+                        flash(9, 25, "You see a wonderful vision floating above the lava!");
+                    if (Level == 40)
+                        flash(16, 25, "You have found the Temple of Kroz!");
+                } else if (level_set_is("dungeons")) {     // DUNGEON5.INC
+                    if (Level == 30)
+                        flash(9, 25, "You have finally reached the last dungeon of Kroz!");
+                } else if (level_set_is("return") || level_set_is("temple")) {
+                    if (Level == 20)
+                        flash(10, 25, "You've finally reached the deepest level of Kroz!");
+                    else
+                        flash(16, 25, "Press any key to begin this level.");
+                } else if (level_set_is("crusade")) {
+                    if (Level == 20 || Level == 25)
+                        flash(9, 25, "You've finally reached the deepest chamber of Kroz!");
+                    else
+                        flash(17, 25, "Press any key to begin this level.");
+                } else if (Level == 75)
                     flash(9, 25, "You've finally reached the deepest chamber of Kroz!");
                 else if (Sideways)
                     flash(13, 25, "Press any key to begin this SIDEWAYS level.");
@@ -460,7 +538,9 @@ void game_move(int xway, int yway, bool human) {
                 T[4] = 70; T[6] = 0;
                 if (!found_has(g_FoundSet, 8)) {
                     found_add(g_FoundSet, 8);
-                    flash(18, 25, "You activated a Slow Creature spell.");
+                    if (sk_time_names())  flash(18, 25, "You activated a Slow Time spell.");
+                    else if (sk())        flash(16, 25, "You activated a Slow Creature spell.");
+                    else                  flash(18, 25, "You activated a Slow Creature spell.");
                 }
                 break;
 
@@ -508,7 +588,24 @@ void game_move(int xway, int yway, bool human) {
                 if (human) {
                     if (Keys < 1) {
                         for (int x = 0; x < 15; x++) { sound(rand()%99+30); delay_ms(15); nosound(); delay_ms(15); }
-                        flash(18, 25, "To pass the Door you need a Key.");
+                        if (sk()) {
+                            // Super Kroz: warn only the first time
+                            clear_keys();
+                            if (!found_has(g_FoundSet, 13)) {
+                                found_add(g_FoundSet, 13);
+                                flash(18, 25, "To pass the Door you need a Key.");
+                            }
+                        } else {
+                            flash(18, 25, "To pass the Door you need a Key.");
+                        }
+                    } else if (sk()) {
+                        // Super Kroz: the door opens silently
+                        Keys--;
+                        add_score(11);
+                        for (int x = 10; x <= 90; x++) { sound(x); delay_ms(15); }
+                        nosound();
+                        clear_keys();
+                        go(xway, yway, human);
                     } else {
                         Keys--;
                         add_score(11);
@@ -546,7 +643,8 @@ void game_move(int xway, int yway, bool human) {
                 T[6] = 50; T[4] = 0;
                 if (!found_has(g_FoundSet, 15)) {
                     found_add(g_FoundSet, 15);
-                    flash(16, 25, "You activated a Speed Creature spell.");
+                    if (sk_time_names())  flash(18, 25, "You activated a Speed Time spell.");
+                    else                  flash(16, 25, "You activated a Speed Creature spell.");
                 }
                 break;
 
@@ -587,7 +685,8 @@ void game_move(int xway, int yway, bool human) {
                 }
                 draw_cell(PX, PY, CH_PLAYER, 14, 0);
                 add_score(15);
-                flash(9, 25, "A Power Ring--your whip is now a little stronger!");
+                if (sk()) flash(22, 25, "An increase Whip Power Ring!");
+                else      flash(9, 25, "A Power Ring--your whip is now a little stronger!");
                 break;
 
             case 19: // Forest
@@ -675,23 +774,41 @@ void game_move(int xway, int yway, bool human) {
                 renderer_present();
                 delay_ms(800);
                 draw_fill_rect(X_BOT, Y_BOT, X_TOP, Y_TOP, 0);
-                flash(29, 1, "* SPLAT!! *");
+                flash(29, 1, sk() ? "* SPLAT! *" : "* SPLAT!! *");
                 dead(false);
                 break;
 
-            case 24: // Tome (Magical Amulet)
+            case 24: // Tome (Magical Amulet) / Crown / Grail / Fountain of Youth
+            {
+                if (sk()) { super_kroz_goal_item(xway, yway); break; }
+                if (level_set_is("caverns") && Level == 31) {   // CAVERNS5.INC: a decoy
+                    go(xway, yway, human);
+                    flash(8, 25, "The illusion vanishes before your eyes, Adventurer!");
+                    break;
+                }
+                const int gx = PX + xway, gy = PY + yway;      // the original hardcodes these
+                const bool five = level_set_is("caverns") || level_set_is("dungeons");
                 tome_message();
-                for (int i = 0; i < 3; i++) tome_effects();
+                for (int i = 0; i < (five ? 5 : 3); i++) tome_effects();
                 for (int x = 1; x <= 24; x++) for (int y = 5; y >= 1; y--) {
                     sound(x*45+y*10); delay_ms(y*3); nosound(); delay_ms(40);
-                    draw_cell(34, 6, CH_TOME, rand()%16, rand()%16);
+                    draw_cell(gx, gy, CH_TOME, rand()%16, rand()%16);
+                    renderer_present();
                 }
-                draw_cell(34, 6, CH_STAIRS, 16, 2);
-                PF[PX + xway][PY + yway] = TILE_STAIRS;
+                draw_cell(gx, gy, CH_STAIRS, 16, 2);
+                PF[gx][gy] = TILE_STAIRS;
                 Score += 5000; update_info(); clear_keys();
-                flash(5, 25, "The Magical Amulet of Kroz is finally yours--50,000 points!");
+                if (level_set_is("caverns"))
+                    flash(4, 25, "The Priceless Amulet of Kroz is finally yours--50,000 points!");
+                else if (level_set_is("dungeons"))
+                    flash(5, 25, "The Magical Staff of Kroz is finally yours--50,000 points!");
+                else if (level_set_is("lost") || level_set_is("lost_demo"))
+                    flash(6, 25, "The Sacred Tome of Kroz is finally yours--50,000 points!");
+                else
+                    flash(5, 25, "The Magical Amulet of Kroz is finally yours--50,000 points!");
                 flash(9, 25, "Congratualtions, Adventurer, you finally did it!!!");
                 break;
+            }
 
             case 25: // Tunnel
             {
@@ -749,7 +866,8 @@ void game_move(int xway, int yway, bool human) {
                 T[7] = 55;
                 if (!found_has(g_FoundSet, 26)) {
                     found_add(g_FoundSet, 26);
-                    flash(13, 25, "You have activated a Freeze Creature spell!");
+                    if (sk_time_names())  flash(15, 25, "You have activated a Freeze Time spell!");
+                    else                  flash(13, 25, "You have activated a Freeze Creature spell!");
                 }
                 break;
 
@@ -777,8 +895,13 @@ void game_move(int xway, int yway, bool human) {
                             t2 == 26 || t2 == 32 || t2 == 33 || t2 == 37 ||
                             t2 == 39 || t2 == 67 || (t2 >= 224 && t2 <= 231)) {
                             placed_rock = true;
-                            PF[qx][qy] = TILE_ROCK;
-                            draw_cell(qx, qy, CH_ROCK, 7, 0);
+                            if (level_set_is("return") || level_set_is("temple") || level_set_is("dungeons")) {
+                                PF[qx][qy] = TILE_BLOCK;          // RETURN/TEMPLE.PAS, DUNGEON5.INC Quake
+                                draw_cell(qx, qy, CH_BLOCK, 6, 0);
+                            } else {
+                                PF[qx][qy] = TILE_ROCK;
+                                draw_cell(qx, qy, CH_ROCK, 7, 0);
+                            }
                         }
                     }
                     delay_ms(8);
@@ -1001,11 +1124,16 @@ void game_move(int xway, int yway, bool human) {
                             for (int i = 0; i < 20; i++) draw_cell(x, y, CH_BLOCK, rand()%16, 0);
                             draw_cell(x, y, ' ', 0, 0); nosound();
                         }
-                for (int x = X_BOT; x <= X_TOP; x++)
-                    for (int y = Y_BOT; y <= Y_TOP; y++)
-                        if (PF[x][y] == 44) PF[x][y] = 0;
+                if (!level_set_is("return"))       // Return leaves other BlockSpells
+                    for (int x = X_BOT; x <= X_TOP; x++)
+                        for (int y = Y_BOT; y <= Y_TOP; y++)
+                            if (PF[x][y] == 44) PF[x][y] = 0;
                 clear_keys();
-                if (!found_has(g_FoundSet, 44)) {
+                if (level_set_is("return")) {
+                    flash(19, 25, "You've triggered a secret area.");
+                } else if (sk()) {
+                    flash(20, 25, "You've triggered Exploding Walls!");
+                } else if (!found_has(g_FoundSet, 44)) {
                     found_add(g_FoundSet, 44);
                     flash(19, 25, "You triggered Exploding Walls!");
                 } else clear_keys();
@@ -1014,7 +1142,7 @@ void game_move(int xway, int yway, bool human) {
 
             case 45: // Chance pouch
             {
-                int a2 = rand() % Difficulty + 13;
+                int a2 = sk() ? 25 : rand() % Difficulty + 13;   // Super Kroz: always 25
                 go(xway, yway, human);
                 grab_sound();
                 Score += 100; Gems += a2; update_info(); clear_keys();
@@ -1095,7 +1223,9 @@ void game_move(int xway, int yway, bool human) {
                     for (int y = Y_BOT; y <= Y_TOP; y++)
                         if (PF[x][y] == (uint8_t)original) { PF[x][y] = 0; draw_cell(x,y,' ',0,0); }
                 clear_keys();
-                if (!found_has(g_FoundSet, original)) {
+                if (sk()) {
+                    flash(level_set_is("crusade") ? 14 : 16, 25, "Magic has been released is this chamber!");
+                } else if (!found_has(g_FoundSet, original)) {
                     found_add(g_FoundSet, original);
                     flash(14, 25, "Magic has been released is this chamber!");
                 }
@@ -1118,7 +1248,9 @@ void game_move(int xway, int yway, bool human) {
                     for (int y = Y_BOT; y <= Y_TOP; y++)
                         if (PF[x][y] == (uint8_t)original) { PF[x][y] = 0; draw_cell(x,y,' ',0,0); }
                 clear_keys();
-                if (!found_has(g_FoundSet, original)) {
+                if (sk()) {
+                    flash(14, 25, "Oh no, new Walls have magically appeared!");
+                } else if (!found_has(g_FoundSet, original)) {
                     found_add(g_FoundSet, original);
                     flash(18, 25, "New Walls have magically appeared!");
                 }
@@ -1284,6 +1416,23 @@ void game_move(int xway, int yway, bool human) {
                 clear_keys();
                 flash(4, 25, "You notice a secret message carved into the old tree...");
                 flash(14, 25, "\"Goodness of Heart Overcomes Adversity.\"");
+                break;
+
+            case 81: // Amulet of Yendor (Lost Adventures L26) — LOST1.LEV Got_Amulet
+                if (level_set_is("lost") || level_set_is("lost_demo")) {
+                    go(xway, yway, human);
+                    grab_sound();
+                    for (int x = 45; x >= 11; x--)
+                        for (int y = 13; y >= 1; y--) { sound(x * x * y); delay_ms(y + 1); }
+                    nosound();
+                    Score += 2500;
+                    update_info();
+                    flash(7, 25, "You have found the Amulet of Yendor -- 25,000 points!");
+                    flash(5, 25, "(It seems that Kroz and Rogue share the same underground!)");
+                    flash(5, 25, "Your quest for the treasure of Kroz must still continue...");
+                } else if (human) {
+                    block_sound();
+                }
                 break;
 
             case 82: shoot_right(xway, yway, human); break;

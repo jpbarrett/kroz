@@ -121,9 +121,27 @@ void dead(bool dead_dot)
 }
 
 // ─── tome_message ─────────────────────────────────────────────────────────────
+// Caverns/Dungeons name their own treasure; Lost Adventures (LOST1.LEV) tells
+// the story of the Sacred Tome.
 void tome_message() {
+    if (level_set_is("lost") || level_set_is("lost_demo")) {
+        flash(9, 25, "You reach out to grab the Tome--an ancient book...");
+        flash(8, 25, "that you hope will reveal the many secrets of Kroz.");
+        flash(5, 25, "Suddenly, you feel a surge of electricity as you grasp...");
+        flash(8, 25, "the Tome.  Your skin crawls and your vision blurrs!");
+        flash(17, 25, "You decide to put the Tome back...");
+        flash(11, 25, "You slowly raise it over it's pedestal and...");
+        flash(7, 25, "tenderly place it on the sacred resting place, then...");
+        flash(5, 25, "saddened, you slowly turn to walk away.......forever......");
+        flash(30, 25, " BUT... ");
+        flash(6, 25, "then you remember why you came here in the first place!");
+        flash(7, 25, "So you grab the book and stick it in you duffel bag...");
+        return;
+    }
     flash(6, 25, " You reach out to grab the object of your long quest... ");
-    flash(19, 25, " the Magical Amulet of Kroz. ");
+    if (level_set_is("caverns"))       flash(18, 25, " the Priceless Amulet of Kroz. ");
+    else if (level_set_is("dungeons")) flash(19, 25, " the Magical Staff of Kroz. ");
+    else                               flash(19, 25, " the Magical Amulet of Kroz. ");
     flash(7, 25, " Your body surges with electricity as you clutch it! ");
 }
 
@@ -430,48 +448,234 @@ static void kingdom_tablet_message(int level) {
 }
 
 // ─── end_routine ─────────────────────────────────────────────────────────────
-// Port of KINGDOM1.INC End_Routine (Level 25 completion).
+// Stairs on the game's last level.  Ports End_Routine (KINGDOM1.INC,
+// CAVERNS1.INC, DUNGEON1.INC, LOST1.LEV) and the Super Kroz equivalent in the
+// Stairs case of RETURN/TEMPLE/CRUSADE.PAS, each followed by its Won banner.
+// (High_Score isn't ported; the banner waits for a key, then the game restarts.)
+static void wait_any_key() {
+    clear_keys();
+    while (!keypressed()) delay_ms(10);
+    clear_keys();
+}
+
+// "Your X are worth N points each..." tally: add `pts` per item.
+static void tally(int x, const char* msg, int count, int freq0, int step, int pts, int delay) {
+    draw_string(x, 25, msg, 15, 0);
+    renderer_present();
+    for (int i = 1; i <= count; i++) {
+        sound(i * step + freq0); Score += pts; update_info(); renderer_present(); delay_ms(delay);
+    }
+    nosound();
+    wait_any_key();
+    restore_border();
+}
+
+// Expanding-rectangle wipe in GemColor then black (window()/clrscr loops).
+static void ending_wipe() {
+    for (int pass = 0; pass < 2; pass++) {
+        for (int r = 1; r <= 30; r++) {
+            int x1 = 32 - r, x2 = 35 + r, y1 = 12 - r / 3, y2 = 14 + r / 3;
+            draw_fill_rect(x1 < 2 ? 2 : x1, y1 < 2 ? 2 : y1, x2 > 65 ? 65 : x2, y2 > 24 ? 24 : y2,
+                           pass == 0 ? (uint8_t)GemColor : 0);
+            if (pass == 1) sound(r * 45);
+            if (r % 5 == 0) renderer_present();
+        }
+    }
+    nosound();
+}
+
+struct Epilogue {
+    const char* title;              // drawn at screen (26, title_row)
+    int title_row;
+    const char* const* lines;       // body text, from screen row `body_row`
+    int nlines, body_row;
+    uint8_t body_fg;
+    const char* tail[3];            // trailing lines (next game / ad)
+    int tail_row[3];
+    uint8_t tail_fg[3];
+};
+
+static const char* const EP_KINGDOM[] = {
+    "   For years you've waited for such a wonderful archaeological",
+    " discovery. And now you possess one of the greatest finds ever!",
+    "   The Magical Amulet will bring you great fame, and even more",
+    " so if you ever learn how to harness the Amulet's magical",
+    " abilities.  For now it must wait, though, for Kroz is a huge",
+    " place, and still mostly unexplored.",
+    "   Even with the many dangers that await, you feel another",
+    " expedition is in order.  You must leave no puzzle unsolved, no",
+    " treasure unfound--to quit now would leave the job unfinished.",
+    "   So you plan for a good night's rest, and think ahead to",
+    " tomorrow's new journey.  What does the mysterious kingdom of",
+    " Kroz have waiting for you, what type of new creatures will",
+    " try for your blood, and what kind of brilliant treasure does",
+    " Kroz protect.  Tomorrow will tell...",
+};
+static const char* const EP_CAVERNS[] = {
+    "   For years you've waited for such a wonderful archaeological",
+    " discovery. And now you possess one of the greatest finds ever!",
+    "   The Priceless Amulet will bring you the recognition you",
+    " deserve.  For now it is your most impressive discovery, and",
+    " should be studied closely.  That must wait though, for Kroz is",
+    " a huge place, and still mostly unexplored.",
+    "   Even with the many dangers that await, you feel another",
+    " expedition is in order.  You must leave no puzzle unsolved, no",
+    " treasure unfound--to quit now would leave the job unfinished.",
+    "   So you plan for a good night's rest, and think ahead to",
+    " tomorrow's new journey.  What does the mysterious Dungeons of",
+    " Kroz have waiting for you, what type of new creatures will",
+    " try for your blood, and what kind of brilliant treasure does",
+    " Kroz protect.  Tomorrow will tell...",
+};
+static const char* const EP_DUNGEONS[] = {
+    "   For years you've waited for such a wonderful archaeological",
+    " discovery. And now you possess one of the greatest finds ever!",
+    "   The Magical Staff will bring you even more recognition than",
+    " the Priceless Amulet you previously found in the depths of",
+    " Kroz.  However, Kroz is still mostly unexplored, and you have",
+    " reason to believe that even more fabulous treasures lie below.",
+    "   Therefore, it doesn't take much to convince you that another",
+    " expedition is in order.  You must leave no puzzle unsolved, no",
+    " treasure unfound--to quit now would be a coward's choice.",
+    "   So you plan for a good night's rest, and think ahead to",
+    " tomorrow's new journey.  What does the mysterious Kingdom of",
+    " Kroz have waiting for you, what type of new creatures will",
+    " try for your blood, and what new brilliant treasure does",
+    " Kroz protect.  Tomorrow will tell...",
+};
+static const char* const EP_LOST[] = {
+    "   Carefully, you place the ancient tome on your table and open",
+    " to the first page.  You read the book intently, quickly",
+    " deciphering the archaic writings.",
+    "   You learn of Lord Dullwit, the once powerful and benevolent",
+    " ruler of Kroz, who sought wealth and education for his people.",
+    " The magnificent kingdom of Kroz was once a great empire, until",
+    " it was overthrown by an evil Wizard, who wanted the riches of",
+    " Kroz for himself.",
+    "   Using magic beyond understanding, the Wizard trapped Lord",
+    " Dullwit and his people in a chamber so deep in Kroz that any",
+    " hope of escape was fruitless.",
+    "   The Wizard then built hundreds of deadly chambers that would",
+    " stop anyone from ever rescuing the good people of Kroz.",
+    "   Once again your thoughts becomes clear:  To venture into the",
+    " depths once more and set free the people of Kroz, in:",
+};
+static const char* const EP_CRUSADE[] = {
+    "   As you were magically lifted from the lower depths of Kroz",
+    " you noticed a possible new tunnel.  You make a mental note",
+    " to look into this matter at a later time.  You realize",
+    " no one else could survive the kingdom of Kroz--which means",
+    " it's up to you!  (It's a tough job, but it's a living.)",
+    "",
+    "   Meanwhile, you drink from the the cup of water you collected",
+    " from the magical Fountain.  Health is restored to your beaten",
+    " body.  You feel young again.  Vibrant and charged with energy",
+    " you head back to your village hut to examine the findings from",
+    " this latest expedition--and to plot out your next journey into",
+    " the vast underground of Kroz.",
+    "",
+    "   Afterall, you can't keep a good adventurer down! (Or up?)",
+};
+#define N(a) (int)(sizeof(a) / sizeof((a)[0]))
+
+// Kroz trilogy / Lost layout inside window(2,2,65,24): title at window row 2,
+// body from row 5, a blank row, then the next-game and ad lines (screen = +1).
+#define HUT(lines, next, ad) { "BACK AT YOUR HUT", 3, lines, N(lines), 6, 15, \
+    { next, ad, nullptr }, { 6 + N(lines) + 1, 6 + N(lines) + 2, 0 }, { 14, 15, 0 } }
+
+static const Epilogue* epilogue_for_game() {
+    static const Epilogue KINGDOM  = HUT(EP_KINGDOM,
+        "                         RETURN TO KROZ",
+        "        ( Now available -- $7.50 or write for details. )");
+    static const Epilogue CAVERNS  = HUT(EP_CAVERNS,
+        "                        DUNGEONS OF KROZ",
+        "        ( Now available -- $7.50 or write for details. )");
+    static const Epilogue DUNGEONS = HUT(EP_DUNGEONS,
+        "                        KINGDOM OF KROZ",
+        "        ( Now available -- $7.50 or write for details. )");
+    static const Epilogue LOST     = HUT(EP_LOST,
+        "                  THE UNDERGROUND EMPIRE OF KROZ",
+        "               (Coming in 1991 -- call for details)");
+    // Crusade's text runs one line past the 23-row window, so it scrolls up
+    // by one: window row r lands on screen row r.
+    static const Epilogue CRUSADE  = { "THE END OF KROZ?", 2, EP_CRUSADE, N(EP_CRUSADE), 5, 15,
+        { "   Coming by January 1, 1990:  THE LOST ADVENTURES OF KROZ",
+          "                               75 all-new levels, $20 + $2",
+          "   Thank you for exploring my games.   -- Scott Miller" },
+        { 21, 22, 24 }, { 11, 11, 11 } };
+    if (level_set_is("caverns"))  return &CAVERNS;
+    if (level_set_is("dungeons")) return &DUNGEONS;
+    if (level_set_is("lost") || level_set_is("lost_demo")) return &LOST;
+    if (level_set_is("crusade"))  return &CRUSADE;
+    if (level_set_is("return") || level_set_is("temple")) return nullptr;   // straight to Won
+    return &KINGDOM;
+}
+
+static void show_epilogue(const Epilogue& e) {
+    ending_wipe();
+    draw_fill_rect(2, 2, 65, 24, 1);
+    draw_string(26, e.title_row, e.title, 14, 1);
+    draw_string(26, e.title_row + 1, "\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4\xC4", 14, 1);
+    for (int i = 0; i < e.nlines; i++) draw_string(2, e.body_row + i, e.lines[i], e.body_fg, 1);
+    for (int i = 0; i < 3; i++)
+        if (e.tail[i]) draw_string(2, e.tail_row[i], e.tail[i], e.tail_fg[i], 1);
+    renderer_present();
+    clear_keys();
+    flash(21, 25, "Press any key, Adventurer.");
+}
+
+// Won: banner on the border's top row (x, text and colour per game).
+static void show_won_banner() {
+    struct Banner { const char* key; int x; const char* text; uint8_t fg; };
+    static const Banner BANNERS[] = {
+        {"kingdom",   5, "YOUR QUEST FOR THE MAGICAL AMULET OF KROZ WAS SUCCESSFUL!!",   15},
+        {"caverns",   4, "YOUR QUEST FOR THE PRICELESS AMULET OF KROZ WAS SUCCESSFUL!!", 15},
+        {"dungeons",  5, "YOUR QUEST FOR THE MAGICAL STAFF OF KROZ WAS SUCCESSFUL!!",    15},
+        {"lost",      6, "YOUR QUEST FOR THE ANCIENT TOME OF KROZ WAS SUCCESSFUL!!",      0},
+        {"lost_demo", 6, "YOUR QUEST FOR THE ANCIENT TOME OF KROZ WAS SUCCESSFUL!!",      0},
+        {"return",   10, "YOUR QUEST FOR THE CROWN OF KROZ WAS SUCCESSFUL!",             15},
+        {"temple",   12, "YOUR QUEST FOR THE HOLY GRAIL WAS SUCCESSFUL!",                15},
+        {"crusade",   8, "YOUR QUEST FOR THE FOUNTAIN OF YOUTH WAS SUCCESSFUL!",         15},
+    };
+    border();
+    clear_keys();
+    for (const Banner& b : BANNERS)
+        if (level_set_is(b.key)) { draw_string(b.x, 1, b.text, b.fg, (uint8_t)BB); break; }
+    renderer_present();
+    wait_any_key();
+}
+
 void end_routine() {
     foot_step(); delay_ms(300);
     foot_step(); delay_ms(300);
     foot_step();
 
-    // Flashing animation
-    for (int i = 0; i < 80; i++) {
+    // "Oh no, something strange is happening!"
+    for (int x = 1; x <= 250; x++) {
+        sound(rand() % 3000 + x);
+        draw_cell(PX, PY, CH_PLAYER, 14, (uint8_t)(rand() % 8));
+        draw_string(15, 25, "Oh no, something strange is happening!", (uint8_t)(rand() % 16), 0);
+        if (x % 4 == 0) { renderer_present(); delay_ms(5); }
+    }
+    for (int i = 2200; i >= 20; i -= 10) { sound(rand() % i); if (i % 200 == 0) delay_ms(5); }
+    for (int x = 1; x <= 650; x++) {
+        sound(x * 3);
         draw_cell(PX, PY, (uint8_t)(220 + rand() % 4), 14, 0);
-        sound(i * 3);
-        renderer_present();
-        delay_ms(4);
+        if (x % 8 == 0) { renderer_present(); delay_ms(2); }
     }
     nosound();
-
     draw_cell(PX, PY, CH_STAIRS, 16, 2);
     restore_border();
     flash(14, 25, "You are magically transported from Kroz!");
     clear_keys();
 
-    draw_string(15, 25, "Your Gems are worth 100 points each...", 15, 0);
-    renderer_present();
-    for (int i = 1; i <= Gems; i++) {
-        if (keypressed()) { Score += (Gems - i + 1) * 10; update_info(); break; }
-        sound(i * 8 + 100); Score += 10; update_info(); delay_ms(20);
-    }
-    nosound();
-    clear_keys();
-    while (!keypressed()) delay_ms(10);
-    clear_keys();
+    tally(15, "Your Gems are worth 100 points each...",              Gems,      100,  8,   10, 20);
+    tally(15, "Your Whips are worth 100 points each...",             Whips,     200, 10,   10, 20);
+    tally( 9, "Your Teleport Scrolls are worth 200 points each...",  Teleports, 300, 12,   20, 30);
+    tally(14, "Your Keys are worth 10,000 points each...",           Keys,      100, 30, 1000, 50);
 
-    restore_border();
-    draw_string(15, 25, "Your Whips are worth 100 points each...", 15, 0);
-    renderer_present();
-    for (int i = 1; i <= Whips; i++) {
-        if (keypressed()) { Score += (Whips - i + 1) * 10; update_info(); break; }
-        sound(i * 10 + 200); Score += 10; update_info(); delay_ms(20);
-    }
-    nosound();
-    clear_keys();
-    while (!keypressed()) delay_ms(10);
-    clear_keys();
+    if (const Epilogue* e = epilogue_for_game()) show_epilogue(*e);
+    show_won_banner();
 
     Restart = true;
 }
