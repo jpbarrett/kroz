@@ -38,20 +38,26 @@
 #include <cstring>
 #include <cstdio>
 #include <cstdlib>     // rand()
+#include <vector>
+#include <queue>
+#ifndef __EMSCRIPTEN__
 #include <thread>
 #include <mutex>
 #include <condition_variable>
-#include <vector>
-#include <queue>
+#endif
 
 // ─── Module state ─────────────────────────────────────────────────────────────
 static SDL_AudioDeviceID s_dev   = 0;
 static bool              s_ok    = false;
 
-// ─── Async sound thread ───────────────────────────────────────────────────────
+// ─── Async sounds ─────────────────────────────────────────────────────────────
 // FIFO queue: every sound_async() call is enqueued and played in order,
 // reproducing the original sequential ding-ding-ding of multiple deaths
 // without blocking the main thread.
+//   Desktop: a worker thread plays each sequence with sound()/SDL_Delay().
+//   Web (Emscripten, no threads on a static host): the audio callback plays
+//   the queued sequences itself, timing each step in samples.
+#ifndef __EMSCRIPTEN__
 static std::thread                          s_sound_thread;
 static std::mutex                           s_sq_mutex;
 static std::condition_variable              s_sq_cv;
@@ -77,6 +83,7 @@ static void sound_thread_func() {
     }
     nosound();
 }
+#endif
 
 static constexpr int SAMPLE_RATE = 44100;
 static constexpr int AMPLITUDE   = 10000; // out of 32767
@@ -85,18 +92,13 @@ static constexpr int AMPLITUDE   = 10000; // out of 32767
 static volatile int s_freq        = 0;   // 0 = silence
 static volatile int s_sample_pos  = 0;   // phase counter
 
-// ─── Audio callback ─────────────────────────────────────────────────────────
-static void audio_callback(void* /*userdata*/, Uint8* stream, int len) {
-    int16_t* out   = reinterpret_cast<int16_t*>(stream);
-    int      count = len / sizeof(int16_t);
-    int      freq  = s_freq;
-
+// Square wave at `freq` (0 = silence) into out[0..count).
+static void fill_square(int16_t* out, int count, int freq) {
     if (freq <= 0) {
-        memset(stream, 0, len);
+        memset(out, 0, (size_t)count * sizeof(int16_t));
         s_sample_pos = 0;
         return;
     }
-
     // samples per half-period: determines how many samples at +amp then -amp
     int half = SAMPLE_RATE / (2 * freq);
     if (half < 1) half = 1;
@@ -106,6 +108,47 @@ static void audio_callback(void* /*userdata*/, Uint8* stream, int len) {
         s_sample_pos++;
         if (s_sample_pos >= half * 2) s_sample_pos = 0; // keep pos bounded
     }
+}
+
+#ifdef __EMSCRIPTEN__
+// Sequence being played by the callback (web only).
+static std::queue<std::vector<SoundCmd>> s_sound_queue;
+static std::vector<SoundCmd>             s_seq;
+static size_t                            s_seq_step = 0;
+static int                               s_seq_left = 0;   // samples left in step
+
+static bool next_step() {
+    while (true) {
+        if (s_seq_step < s_seq.size()) {
+            const SoundCmd& c = s_seq[s_seq_step];
+            s_seq_left = c.dur_ms > 0 ? c.dur_ms * SAMPLE_RATE / 1000 : 0;
+            if (s_seq_left > 0) return true;
+            s_seq_step++;                      // zero-length step: skip
+            continue;
+        }
+        if (s_sound_queue.empty()) { s_seq.clear(); return false; }
+        s_seq = std::move(s_sound_queue.front());
+        s_sound_queue.pop();
+        s_seq_step = 0;
+    }
+}
+#endif
+
+// ─── Audio callback ─────────────────────────────────────────────────────────
+static void audio_callback(void* /*userdata*/, Uint8* stream, int len) {
+    int16_t* out   = reinterpret_cast<int16_t*>(stream);
+    int      count = len / sizeof(int16_t);
+#ifdef __EMSCRIPTEN__
+    // Queued sequences take priority over the current sound() tone.
+    while (count > 0 && (s_seq_left > 0 || next_step())) {
+        int n = count < s_seq_left ? count : s_seq_left;
+        fill_square(out, n, s_seq[s_seq_step].freq);
+        out += n; count -= n; s_seq_left -= n;
+        if (s_seq_left == 0) s_seq_step++;
+    }
+    if (count == 0) return;
+#endif
+    fill_square(out, count, s_freq);
 }
 
 // ─── Lifecycle ───────────────────────────────────────────────────────────────
@@ -127,18 +170,22 @@ bool audio_init() {
     SDL_PauseAudioDevice(s_dev, 0); // start playing
     s_ok = true;
 
+#ifndef __EMSCRIPTEN__
     s_sq_stop = false;
     s_sound_thread = std::thread(sound_thread_func);
+#endif
     return true;
 }
 
 void audio_shutdown() {
+#ifndef __EMSCRIPTEN__
     {
         std::lock_guard<std::mutex> lk(s_sq_mutex);
         s_sq_stop = true;
     }
     s_sq_cv.notify_one();
     if (s_sound_thread.joinable()) s_sound_thread.join();
+#endif
 
     if (s_dev) {
         SDL_CloseAudioDevice(s_dev);
@@ -238,11 +285,17 @@ void none_sound() {
 // Original flashes the border color and plays random high-freq bursts.
 void sound_async(std::initializer_list<SoundCmd> cmds) {
     if (!s_ok) return;
+#ifdef __EMSCRIPTEN__
+    SDL_LockAudioDevice(s_dev);
+    s_sound_queue.emplace(cmds);
+    SDL_UnlockAudioDevice(s_dev);
+#else
     {
         std::lock_guard<std::mutex> lk(s_sq_mutex);
         s_sound_queue.emplace(cmds);
     }
     s_sq_cv.notify_one();
+#endif
 }
 
 void static_sound() {

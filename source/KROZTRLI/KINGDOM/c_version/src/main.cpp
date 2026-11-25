@@ -41,6 +41,9 @@
 #include "game.hpp"
 #include "level_select.hpp"
 #include <cstring>
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 
 static void list_games() {
     printf("Available games (--game <key>):\n");
@@ -125,5 +128,9 @@ int main(int argc, char* argv[]) {
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
     SDL_Quit();
+#ifdef __EMSCRIPTEN__
+    // Let the web page know the game has ended (see web/launcher.js).
+    EM_ASM({ if (Module.onGameExit) Module.onGameExit(); });
+#endif
     return 0;
 }

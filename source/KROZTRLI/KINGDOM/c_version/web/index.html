@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kroz</title>
+<style>
+  :root {
+    --bg: #000;
+    --fg: #c0c0c0;
+    --accent: #ffff55;
+    --dim: #808080;
+  }
+  html, body { margin: 0; background: var(--bg); color: var(--fg); }
+  body {
+    font: 15px/1.5 "Courier New", Courier, monospace;
+    display: flex; flex-direction: column; align-items: center;
+    min-height: 100vh; padding: 12px 16px; box-sizing: border-box;
+  }
+  h1 { color: var(--accent); font-size: 18px; margin: 0 0 8px; letter-spacing: 2px; }
+  #stage { position: relative; width: min(100%, 150vh); }
+  /* The game renders 1280x800 (80x25 text cells); scale it to fit. */
+  canvas {
+    display: block; width: 100%; aspect-ratio: 16 / 10; height: auto;
+    background: #000; image-rendering: pixelated; outline: none;
+  }
+  #overlay {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 10px;
+    background: #0000aa; color: #fff; cursor: pointer; text-align: center;
+  }
+  #overlay[hidden] { display: none; }
+  #overlay .big { color: var(--accent); font-size: clamp(18px, 4vw, 32px); }
+  #status { color: var(--dim); min-height: 1.5em; }
+  details { max-width: 900px; width: 100%; margin-top: 10px; }
+  summary { cursor: pointer; color: var(--accent); }
+  kbd { color: #fff; }
+  a { color: #55ffff; }
+</style>
+</head>
+<body>
+  <h1>KROZ</h1>
+  <div id="stage">
+    <canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
+    <div id="overlay" role="button" tabindex="0">
+      <div class="big">Click or press a key to play</div>
+      <div>The Kroz games by Scott Miller &mdash; 1987-1990</div>
+    </div>
+  </div>
+  <div id="status"></div>
+  <details>
+    <summary>How to play</summary>
+    <p>
+      Move with the <kbd>arrow keys</kbd>, or the original keys
+      <kbd>U I O</kbd> / <kbd>J K</kbd> / <kbd>N M ,</kbd> (diagonals on U, O, N and comma).
+      For diagonals you can also hold <kbd>Shift</kbd> and press two arrows, e.g.
+      <kbd>Shift</kbd>+<kbd>Up</kbd>+<kbd>Right</kbd>.
+      <kbd>W</kbd> whips, <kbd>T</kbd> teleports, <kbd>P</kbd> pauses, <kbd>Q</kbd> quits.
+    </p>
+    <p>
+      On the title screen press <kbd>G</kbd> to choose the game: Kingdom, Caverns or Dungeons
+      of Kroz, Return to Kroz, Temple of Kroz, The Final Crusade of Kroz, or The Lost
+      Adventures of Kroz. You can also link to a game directly, e.g. <code>?game=caverns</code>.
+    </p>
+    <p>
+      In the browser, saved games (<kbd>S</kbd>/<kbd>R</kbd>) and high scores last only until
+      the page is reloaded.
+    </p>
+  </details>
+  <script src="launcher.js"></script>
+</body>
+</html>

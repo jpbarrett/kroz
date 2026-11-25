@@ -50,8 +50,8 @@
 namespace {
 
 constexpr int ENTRIES = 15;
-constexpr int NAME_MAX = 15;
-constexpr int RECORD = 1 + NAME_MAX + 4 + 4;
+constexpr int HS_NAME_LEN = 15;
+constexpr int RECORD = 1 + HS_NAME_LEN + 4 + 4;
 
 struct Entry { std::string name; int32_t score = 0, level = 0; };
 struct Default { const char* name; int32_t score, level; };
@@ -131,10 +131,10 @@ bool load(const std::string& path, Entry list[ENTRIES]) {
     for (int i = 0; i < ENTRIES && ok; i++) {
         ok = std::fread(rec, RECORD, 1, f) == 1;
         if (!ok) break;
-        int len = rec[0] > NAME_MAX ? NAME_MAX : rec[0];
+        int len = rec[0] > HS_NAME_LEN ? HS_NAME_LEN : rec[0];
         list[i].name.assign((const char*)rec + 1, (size_t)len);
-        list[i].score = get32(rec + 1 + NAME_MAX);
-        list[i].level = get32(rec + 1 + NAME_MAX + 4);
+        list[i].score = get32(rec + 1 + HS_NAME_LEN);
+        list[i].level = get32(rec + 1 + HS_NAME_LEN + 4);
     }
     std::fclose(f);
     return ok;
@@ -149,11 +149,11 @@ bool save(const std::string& path, const Entry list[ENTRIES]) {
     bool ok = true;
     for (int i = 0; i < ENTRIES; i++) {
         unsigned char rec[RECORD] = {};
-        size_t len = list[i].name.size() > (size_t)NAME_MAX ? (size_t)NAME_MAX : list[i].name.size();
+        size_t len = list[i].name.size() > (size_t)HS_NAME_LEN ? (size_t)HS_NAME_LEN : list[i].name.size();
         rec[0] = (unsigned char)len;
         std::memcpy(rec + 1, list[i].name.data(), len);
-        put32(rec + 1 + NAME_MAX, list[i].score);
-        put32(rec + 1 + NAME_MAX + 4, list[i].level);
+        put32(rec + 1 + HS_NAME_LEN, list[i].score);
+        put32(rec + 1 + HS_NAME_LEN + 4, list[i].level);
         ok = ok && std::fwrite(rec, RECORD, 1, f) == 1;
     }
     ok = (std::fclose(f) == 0) && ok;
@@ -181,9 +181,9 @@ std::string read_name(int x, int y) {
     SDL_StartTextInput();
     bool done = false;
     while (!done) {
-        draw_fill_rect(x, y, x + NAME_MAX - 1, y, 4);
+        draw_fill_rect(x, y, x + HS_NAME_LEN - 1, y, 4);
         draw_string(x, y, name.c_str(), 15, 4);
-        if ((int)name.size() < NAME_MAX)                   // cursor
+        if ((int)name.size() < HS_NAME_LEN)                   // cursor
             draw_cell(x + (int)name.size(), y, (SDL_GetTicks() / 300) % 2 ? '_' : ' ', 15, 4);
         renderer_present();
         SDL_Event ev;
@@ -191,7 +191,7 @@ std::string read_name(int x, int y) {
             if (ev.type == SDL_QUIT) { done = true; break; }
             if (ev.type == SDL_TEXTINPUT && SDL_TICKS_PASSED(ev.text.timestamp, since)) {
                 for (const char* p = ev.text.text; *p; p++)
-                    if (*p >= 32 && *p < 127 && (int)name.size() < NAME_MAX) name += *p;
+                    if (*p >= 32 && *p < 127 && (int)name.size() < HS_NAME_LEN) name += *p;
             } else if (ev.type == SDL_KEYDOWN && SDL_TICKS_PASSED(ev.key.timestamp, since)) {
                 SDL_Keycode k = ev.key.keysym.sym;
                 if (k == SDLK_RETURN || k == SDLK_KP_ENTER) { done = true; break; }
@@ -201,7 +201,7 @@ std::string read_name(int x, int y) {
         SDL_Delay(15);
     }
     SDL_StopTextInput();
-    draw_fill_rect(x, y, x + NAME_MAX - 1, y, 4);
+    draw_fill_rect(x, y, x + HS_NAME_LEN - 1, y, 4);
     draw_string(x, y, name.c_str(), 15, 4);
     renderer_present();
     return name;
@@ -239,7 +239,7 @@ void high_score(bool play_again) {
     renderer_present();
 
     if (place >= 0) {
-        draw_fill_rect(16, place + 7, 16 + NAME_MAX - 1, place + 7, 4);
+        draw_fill_rect(16, place + 7, 16 + HS_NAME_LEN - 1, place + 7, 4);
         draw_string(t.prompt_x, 23, "Enter your name then press <enter>.", 4, 7);
         list[place].name = read_name(16, place + 7);
         save(path, list);
